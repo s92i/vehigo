@@ -1,0 +1,18 @@
+services:
+  mongodb:
+    image: mongo:8.0
+    container_name: vehigo-mongodb
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:27017:27017"
+
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: vehigo_admin
+      MONGO_INITDB_ROOT_PASSWORD: VehigoLocal123
+
+    volumes:
+      - vehigo_mongodb_data:/data/db
+
+volumes:
+  vehigo_mongodb_data:
