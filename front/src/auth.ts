@@ -5,6 +5,9 @@ import User from "./app/models/user.model";
 import bcrypt from "bcryptjs";
 import Google from "next-auth/providers/google";
 
+const authSecret =
+  process.env.AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET;
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
     Credentials({
@@ -20,24 +23,36 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           placeholder: "*****",
         },
       },
-      async authorize(credentials, request) {
-        if (!credentials.email || !credentials.password) {
-          throw Error("Missing credentials");
+      async authorize(credentials) {
+        if (
+          typeof credentials.email !== "string" ||
+          typeof credentials.password !== "string"
+        ) {
+          return null;
         }
 
-        const email = credentials.email;
-        const password = credentials.password as string;
+        const email = credentials.email.trim().toLowerCase();
+        const password = credentials.password;
+
+        if (!email || !password) {
+          return null;
+        }
+
         await connectDb();
         const user = await User.findOne({ email });
-        if (!user) {
-          throw Error("User doesn't exist");
+
+        if (!user?.password) {
+          return null;
         }
+
         const isMatch = await bcrypt.compare(password, user.password);
+
         if (!isMatch) {
-          throw Error("Incorrect password");
+          return null;
         }
+
         return {
-          id: user._id,
+          id: user._id.toString(),
           name: user.name,
           email: user.email,
           role: user.role,
@@ -51,45 +66,54 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   ],
   callbacks: {
     async signIn({ user, account }) {
-      if (account?.provider == "google") {
+      if (account?.provider === "google") {
+        if (!user.email) {
+          return false;
+        }
+
         await connectDb();
-        const dbUser = await User.findOne({ email: user.email });
-        if (dbUser) {
-          await User.create({
-            name: user.name,
-            email: user.email,
+        const email = user.email.trim().toLowerCase();
+        let dbUser = await User.findOne({ email });
+
+        if (!dbUser) {
+          dbUser = await User.create({
+            name: user.name?.trim() || email.split("@")[0],
+            email,
           });
         }
-        user.id = dbUser._id;
+
+        user.id = dbUser._id.toString();
+        user.name = dbUser.name;
+        user.email = dbUser.email;
         user.role = dbUser.role;
       }
+
       return true;
     },
     async jwt({ token, user }) {
-      ((token.name = user.name),
-        (token.id = user.id),
-        (token.email = user.email),
-        (token.role = user.role));
+      if (user) {
+        token.name = user.name;
+        token.id = user.id;
+        token.email = user.email;
+        token.role = user.role;
+      }
 
       return token;
     },
     async session({ token, session }) {
       if (session.user) {
-        ((session.user.name = token.name),
-          (session.user.id = token.id as string),
-          (session.user.email = token.email as string),
-          (session.user.role = token.role as string));
+        session.user.name = token.name;
+        session.user.id = token.id as string;
+        session.user.email = token.email as string;
+        session.user.role = token.role as string;
       }
+
       return session;
     },
-  },
-  pages: {
-    signIn: "/signin",
-    error: "/signin",
   },
   session: {
     strategy: "jwt",
     maxAge: 10 * 24 * 60 * 60,
   },
-  secret: process.env.AUTH_SECRET,
+  secret: authSecret,
 });
