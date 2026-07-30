@@ -1,5 +1,6 @@
 import User from "@/app/models/user.model";
 import connectDb from "@/lib/db";
+import { sendMail } from "@/lib/sendMail";
 import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -43,6 +44,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
     if (password.length < 6) {
       return NextResponse.json(
         {
@@ -56,9 +60,9 @@ export async function POST(req: NextRequest) {
 
     await connectDb();
 
-    const existingUser = await User.findOne({ email }).lean();
+    let user = await User.findOne({ email });
 
-    if (existingUser) {
+    if (user?.isEmailVerified) {
       return NextResponse.json(
         {
           message: "Email already exists",
@@ -71,15 +75,31 @@ export async function POST(req: NextRequest) {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = await User.create({
-      name,
+    if (user) {
+      user.name = name;
+      user.password = hashedPassword;
+      user.otp = otp;
+      user.otpExpiresAt = otpExpiresAt;
+      await user.save();
+    } else {
+      user = await User.create({
+        name,
+        email,
+        password: hashedPassword,
+        otp,
+        otpExpiresAt,
+      });
+    }
+
+    await sendMail(
       email,
-      password: hashedPassword,
-    });
+      "Your OTP for email verification",
+      `<h2>Your email verification OTP is <strong>${otp}</strong></h2>`,
+    );
 
     return NextResponse.json(
       {
-        message: "Account created successfully",
+        message: "Verification OTP sent successfully",
         user: {
           id: user._id,
           name: user.name,

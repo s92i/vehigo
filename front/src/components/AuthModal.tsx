@@ -1,15 +1,7 @@
 "use client";
 
 import axios from "axios";
-import {
-  CircleDashed,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  User,
-  X,
-} from "lucide-react";
+import { CircleDashed, Eye, EyeOff, Lock, Mail, User, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { signIn } from "next-auth/react";
 import Image from "next/image";
@@ -26,7 +18,7 @@ type propType = {
   onClose: () => void;
 };
 
-type stepType = "login" | "signup";
+type stepType = "login" | "signup" | "otp";
 
 const AuthModal = ({ open, onClose }: propType) => {
   const [step, setStep] = useState<stepType>("login");
@@ -36,6 +28,8 @@ const AuthModal = ({ open, onClose }: propType) => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
+  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+
   const titleId = useId();
 
   useEffect(() => {
@@ -62,9 +56,7 @@ const AuthModal = ({ open, onClose }: propType) => {
     setStep(nextStep);
   };
 
-  const submitLoginOnEnter = (
-    event: ReactKeyboardEvent<HTMLInputElement>,
-  ) => {
+  const submitLoginOnEnter = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
       event.preventDefault();
       event.currentTarget.form?.requestSubmit();
@@ -83,6 +75,41 @@ const AuthModal = ({ open, onClose }: propType) => {
         password,
       });
 
+      setOtp(["", "", "", "", "", ""]);
+      switchStep("otp");
+    } catch (error: unknown) {
+      const message =
+        axios.isAxiosError(error) &&
+        typeof error.response?.data?.message === "string"
+          ? error.response.data.message
+          : "Something went wrong";
+
+      setErr(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyEmail = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setErr("");
+
+    const verificationCode = otp.join("");
+
+    if (!/^\d{6}$/.test(verificationCode)) {
+      setErr("Enter the complete 6-digit OTP.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      await axios.post("/api/auth/verify-email", {
+        email: email.trim().toLowerCase(),
+        otp: verificationCode,
+      });
+
+      setOtp(["", "", "", "", "", ""]);
       setPassword("");
       switchStep("login");
     } catch (error: unknown) {
@@ -90,7 +117,7 @@ const AuthModal = ({ open, onClose }: propType) => {
         axios.isAxiosError(error) &&
         typeof error.response?.data?.message === "string"
           ? error.response.data.message
-          : "Something went wrong";
+          : "Unable to verify your email. Please try again.";
 
       setErr(message);
     } finally {
@@ -146,6 +173,21 @@ const AuthModal = ({ open, onClose }: propType) => {
     }
   };
 
+  const handleChangeOtp = (index: number, value: string) => {
+    if (!/^[0-9]?$/.test(value)) return;
+    const updated = [...otp];
+    updated[index] = value;
+    setOtp(updated);
+
+    if (value && index < otp.length - 1) {
+      document.getElementById(`otp-${index + 1}`)?.focus();
+    }
+
+    if (!value && index > 0) {
+      document.getElementById(`otp-${index - 1}`)?.focus();
+    }
+  };
+
   return (
     <AnimatePresence>
       {open && (
@@ -195,12 +237,7 @@ const AuthModal = ({ open, onClose }: propType) => {
               onClick={handleGoogleLogin}
               disabled={loading}
             >
-              <Image
-                src="/google.png"
-                alt=""
-                width={20}
-                height={20}
-              />
+              <Image src="/google.png" alt="" width={20} height={20} />
               Continue with Google
             </button>
             <div className="my-6 flex items-center gap-4">
@@ -357,14 +394,14 @@ const AuthModal = ({ open, onClose }: propType) => {
                     className="flex h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-black font-semibold text-white transition hover:bg-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={loading}
                   >
-                    {loading ? (
+                    {!loading ? (
+                      "Send OTP"
+                    ) : (
                       <CircleDashed
                         size={18}
                         className="animate-spin"
-                        aria-label="Creating account"
+                        color="white"
                       />
-                    ) : (
-                      "Sign Up"
                     )}
                   </button>
                 </form>
@@ -378,6 +415,60 @@ const AuthModal = ({ open, onClose }: propType) => {
                     Login
                   </button>
                 </p>
+              </motion.div>
+            )}
+            {step === "otp" && (
+              <motion.div
+                key="otp"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+              >
+                <h2 className="text-xl font-semibold">Verify Email</h2>
+                <p className="mt-2 text-sm text-gray-500">
+                  Enter the 6-digit code sent to {email}.
+                </p>
+                <form onSubmit={handleVerifyEmail}>
+                  <div className="mt-6 flex justify-between gap-2">
+                    {otp.map((digit, i) => (
+                      <input
+                        key={i}
+                        id={`otp-${i}`}
+                        value={digit}
+                        maxLength={1}
+                        inputMode="numeric"
+                        autoComplete={i === 0 ? "one-time-code" : "off"}
+                        aria-label={`OTP digit ${i + 1}`}
+                        className="h-12 w-10 rounded-xl border border-black/20 bg-white text-center text-lg font-semibold outline-none sm:w-12"
+                        onChange={(event) =>
+                          handleChangeOtp(i, event.target.value)
+                        }
+                        disabled={loading}
+                        autoFocus={i === 0}
+                      />
+                    ))}
+                  </div>
+                  {err && (
+                    <p className="mt-4 text-sm text-red-600" role="alert">
+                      {err}
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    className="mt-6 flex h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-black font-semibold text-white transition hover:bg-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={loading}
+                  >
+                    {loading ? (
+                      <CircleDashed
+                        size={18}
+                        className="animate-spin"
+                        aria-label="Verifying email"
+                      />
+                    ) : (
+                      "Verify and Create Account"
+                    )}
+                  </button>
+                </form>
               </motion.div>
             )}
           </motion.div>

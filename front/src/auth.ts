@@ -41,7 +41,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         await connectDb();
         const user = await User.findOne({ email });
 
-        if (!user?.password) {
+        if (!user?.password || user.isEmailVerified === false) {
           return null;
         }
 
