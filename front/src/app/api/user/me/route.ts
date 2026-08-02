@@ -1,0 +1,57 @@
+import { auth } from "@/auth";
+import connectDb from "@/lib/db";
+import User from "@/models/user.model";
+
+export async function GET() {
+  try {
+    const session = await auth();
+
+    if (!session?.user?.email) {
+      return Response.json(
+        {
+          message: "User isn't authenticated",
+        },
+        {
+          status: 401,
+        },
+      );
+    }
+
+    await connectDb();
+
+    const user = await User.findOne({
+      email: session.user.email.trim().toLowerCase(),
+    })
+      .select("_id name email role")
+      .lean();
+
+    if (!user) {
+      return Response.json(
+        {
+          message: "User not found",
+        },
+        {
+          status: 404,
+        },
+      );
+    }
+
+    return Response.json({
+      id: user._id.toString(),
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    });
+  } catch (error) {
+    console.error("Get current user error:", error);
+
+    return Response.json(
+      {
+        message: "Unable to fetch the current user",
+      },
+      {
+        status: 500,
+      },
+    );
+  }
+}

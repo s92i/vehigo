@@ -1,4 +1,4 @@
-import User from "@/app/models/user.model";
+import User from "@/models/user.model";
 import connectDb from "@/lib/db";
 
 interface VerifyEmailBody {

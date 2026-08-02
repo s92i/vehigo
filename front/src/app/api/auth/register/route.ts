@@ -1,4 +1,4 @@
-import User from "@/app/models/user.model";
+import User from "@/models/user.model";
 import connectDb from "@/lib/db";
 import { sendMail } from "@/lib/sendMail";
 import bcrypt from "bcryptjs";

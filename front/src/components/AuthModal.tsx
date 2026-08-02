@@ -3,7 +3,7 @@
 import axios from "axios";
 import { CircleDashed, Eye, EyeOff, Lock, Mail, User, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { signIn } from "next-auth/react";
+import { signIn, useSession } from "next-auth/react";
 import Image from "next/image";
 import {
   type FormEvent,
@@ -21,6 +21,7 @@ type propType = {
 type stepType = "login" | "signup" | "otp";
 
 const AuthModal = ({ open, onClose }: propType) => {
+  const { update: updateSession } = useSession();
   const [step, setStep] = useState<stepType>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -153,6 +154,7 @@ const AuthModal = ({ open, onClose }: propType) => {
         return;
       }
 
+      await updateSession();
       onClose();
     } catch {
       setErr("Unable to sign in right now. Please try again.");

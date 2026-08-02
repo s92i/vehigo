@@ -1,12 +1,11 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import connectDb from "./lib/db";
-import User from "./app/models/user.model";
 import bcrypt from "bcryptjs";
 import Google from "next-auth/providers/google";
+import User from "./models/user.model";
 
-const authSecret =
-  process.env.AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET;
+const authSecret = process.env.AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET;
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
