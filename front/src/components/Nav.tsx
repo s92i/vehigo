@@ -19,7 +19,7 @@ import {
 import { signOut } from "next-auth/react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { setUserData } from "@/redux/userSlice";
 import { useAppDispatch, useAppSelector } from "@/redux/store";
@@ -37,6 +37,7 @@ type OpenPanel = "navigation" | "profile" | null;
 const Nav = () => {
   const pathName = usePathname();
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const { userData } = useAppSelector((state) => state.user);
 
   const [authOpen, setAuthOpen] = useState(false);
@@ -133,14 +134,17 @@ const Nav = () => {
   }, [openPanel]);
 
   const togglePanel = (panel: Exclude<OpenPanel, null>) => {
-    setOpenPanel((currentPanel) =>
-      currentPanel === panel ? null : panel,
-    );
+    setOpenPanel((currentPanel) => (currentPanel === panel ? null : panel));
   };
 
   const openAuthModal = () => {
     setOpenPanel(null);
     setAuthOpen(true);
+  };
+
+  const handlePartnerOnboarding = () => {
+    setOpenPanel(null);
+    router.push("/partner/onboarding/vehicle");
   };
 
   const handleLogout = async () => {
@@ -212,16 +216,18 @@ const Nav = () => {
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={`relative rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200 ${
-                    active
-                      ? "text-white"
-                      : "text-white/55 hover:text-white"
+                    active ? "text-white" : "text-white/55 hover:text-white"
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="desktop-active-nav"
                       className="absolute inset-0 rounded-full bg-white/10 ring-1 ring-inset ring-white/10"
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      transition={{
+                        type: "spring",
+                        stiffness: 380,
+                        damping: 32,
+                      }}
                     />
                   )}
                   <span className="relative">{item.label}</span>
@@ -247,7 +253,9 @@ const Nav = () => {
                 whileHover={{ scale: 1.04 }}
                 whileTap={{ scale: 0.96 }}
                 className={`relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white text-sm font-bold text-black shadow-[0_0_0_1px_rgba(255,255,255,0.14),0_8px_22px_rgba(0,0,0,0.35)] transition-shadow ${
-                  openPanel === "profile" ? "ring-2 ring-white/40 ring-offset-2 ring-offset-black" : ""
+                  openPanel === "profile"
+                    ? "ring-2 ring-white/40 ring-offset-2 ring-offset-black"
+                    : ""
                 }`}
                 onClick={() => togglePanel("profile")}
                 aria-label={`${openPanel === "profile" ? "Close" : "Open"} profile menu for ${displayName}`}
@@ -418,12 +426,15 @@ const Nav = () => {
 
               {role === "user" && (
                 <div className="px-3 pt-3">
-                  <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.985 }}>
-                    <Link
-                      href="/partner/join"
+                  <motion.div
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.985 }}
+                  >
+                    <button
+                      type="button"
                       role="menuitem"
-                      onClick={() => setOpenPanel(null)}
-                      className="group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r from-white/[0.1] to-white/[0.04] px-3 py-3"
+                      onClick={handlePartnerOnboarding}
+                      className="group relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r from-white/[0.1] to-white/[0.04] px-3 py-3 text-left"
                     >
                       <div className="flex -space-x-1.5">
                         {[Bike, Car, Truck].map((Icon, index) => (
@@ -448,7 +459,7 @@ const Nav = () => {
                         size={17}
                         className="text-white/35 transition-transform group-hover:translate-x-0.5"
                       />
-                    </Link>
+                    </button>
                   </motion.div>
                 </div>
               )}
