@@ -1003,6 +1003,11 @@
   resolved "https://registry.yarnpkg.com/@unrs/resolver-binding-win32-x64-msvc/-/resolver-binding-win32-x64-msvc-1.12.2.tgz#72da0da48d72b1e87831b9c0308931d3f4669027"
   integrity sha512-nAB74NfSNKknqQ1RrYj6uz8FcXEomu/MATJZxh/x+BArzN2U3JbOYC0APYzUIGhVY3m5hRxA8VPNdPBoG8txlA==
 
+"@zegocloud/zego-uikit-prebuilt@^2.18.1":
+  version "2.18.1"
+  resolved "https://registry.yarnpkg.com/@zegocloud/zego-uikit-prebuilt/-/zego-uikit-prebuilt-2.18.1.tgz#1a5541cc9a1e427917b9658ab4d4604b9db123ef"
+  integrity sha512-o3NySorXJlLQOZdhN4fUdUSjfY1jHGm/imTbT+ZoT3aZGxiF6PkQKCvimoLIVecunAQhzwWUFYfJn4c4XyF7IQ==
+
 acorn-jsx@^5.3.2:
   version "5.3.2"
   resolved "https://registry.yarnpkg.com/acorn-jsx/-/acorn-jsx-5.3.2.tgz#7ed5bb55908b3b2f1bc55c6af1653bada7f07937"

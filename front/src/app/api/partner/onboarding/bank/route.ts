@@ -65,7 +65,10 @@ export async function GET(req: NextRequest) {
 
     const partnerBank = await PartnerBank.findOne({ owner: user._id });
     if (partnerBank) {
-      return Response.json(partnerBank, { status: 201 });
+      return Response.json(
+        { mobileNumber: user.mobileNumber, partnerBank },
+        { status: 201 },
+      );
     } else {
       return null;
     }

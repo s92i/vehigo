@@ -154,6 +154,7 @@ const Nav = () => {
       await signOut({ redirect: false });
       dispatch(setUserData(null));
       setOpenPanel(null);
+      router.refresh();
     } finally {
       setIsLoggingOut(false);
     }

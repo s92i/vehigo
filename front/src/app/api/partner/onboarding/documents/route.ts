@@ -5,6 +5,17 @@ import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
 import { NextRequest } from "next/server";
 
+const isSupportedDocument = (file: Blob) => {
+  const fileName =
+    "name" in file && typeof file.name === "string" ? file.name : "";
+
+  return (
+    file.type.startsWith("image/") ||
+    file.type === "application/pdf" ||
+    fileName.toLowerCase().endsWith(".pdf")
+  );
+};
+
 export async function POST(req: NextRequest) {
   try {
     await connectDb();
@@ -20,13 +31,31 @@ export async function POST(req: NextRequest) {
     }
 
     const formdata = await req.formData();
-    const govId = formdata.get("govId") as Blob | null;
-    const license = formdata.get("license") as Blob | null;
-    const registrationCert = formdata.get("registrationCert") as Blob | null;
+    const govId = formdata.get("govId");
+    const license = formdata.get("license");
+    const registrationCert = formdata.get("registrationCert");
 
-    if (!govId || !license || !registrationCert) {
+    if (
+      !(govId instanceof Blob) ||
+      !(license instanceof Blob) ||
+      !(registrationCert instanceof Blob) ||
+      !govId.size ||
+      !license.size ||
+      !registrationCert.size
+    ) {
       return Response.json(
         { message: "All documents are required" },
+        { status: 400 },
+      );
+    }
+
+    if (
+      !isSupportedDocument(govId) ||
+      !isSupportedDocument(license) ||
+      !isSupportedDocument(registrationCert)
+    ) {
+      return Response.json(
+        { message: "Only PDF and image documents are supported" },
         { status: 400 },
       );
     }
@@ -79,16 +108,19 @@ export async function POST(req: NextRequest) {
       { upsert: true, new: true },
     );
 
-    if (user.partnerOnBoardingSteps < 2) {
-      user.partnerOnBoardingSteps = 2;
+    if (user.partnerOnboardingSteps < 2) {
+      user.partnerOnboardingSteps = 2;
     }
 
     await user.save();
 
     return Response.json(partnerDocs, { status: 201 });
   } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Unexpected upload error";
+
     return Response.json(
-      { message: `partner docs error ${error}` },
+      { message: `Document upload failed: ${message}` },
       { status: 500 },
     );
   }

@@ -2,7 +2,6 @@ import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
-import { NextRequest } from "next/server";
 
 const VEHICLE_REGEX = /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,2}[0-9]{4}$/;
 export async function POST(req: Request) {
@@ -20,23 +19,33 @@ export async function POST(req: Request) {
     }
 
     const { type, number, model } = await req.json();
-    if (!type || !number || !model) {
+    if (
+      typeof type !== "string" ||
+      typeof number !== "string" ||
+      typeof model !== "string" ||
+      !type.trim() ||
+      !number.trim() ||
+      !model.trim()
+    ) {
       return Response.json(
         { message: "Missing required details" },
         { status: 400 },
       );
     }
 
-    if (!VEHICLE_REGEX.test(number)) {
+    const vehicleNumber = number.trim().toUpperCase();
+
+    if (!VEHICLE_REGEX.test(vehicleNumber)) {
       return Response.json(
         { message: "Invalid vehicle number format" },
         { status: 400 },
       );
     }
 
-    const vehicleNumber = number.toUpperCase();
-
-    const duplicate = await Vehicle.findOne({ number: vehicleNumber });
+    const duplicate = await Vehicle.findOne({
+      number: vehicleNumber,
+      owner: { $ne: user._id },
+    });
     if (duplicate) {
       return Response.json(
         { message: "Vehicle already registered" },
@@ -45,21 +54,23 @@ export async function POST(req: Request) {
     }
 
     let vehicle = await Vehicle.findOne({ owner: user._id });
+    let status = 200;
+
     if (vehicle) {
       vehicle.type = type;
       vehicle.number = vehicleNumber;
-      vehicle.model = model;
+      vehicle.model = model.trim();
       vehicle.status = "pending";
       await vehicle.save();
-
-      return Response.json(vehicle, { status: 200 });
+    } else {
+      vehicle = await Vehicle.create({
+        owner: user._id,
+        type,
+        number: vehicleNumber,
+        model: model.trim(),
+      });
+      status = 201;
     }
-    vehicle = await Vehicle.create({
-      owner: user._id,
-      type,
-      number: vehicleNumber,
-      model,
-    });
 
     if (user.partnerOnboardingSteps < 1) {
       user.partnerOnboardingSteps = 1;
@@ -68,9 +79,8 @@ export async function POST(req: Request) {
     user.role = "partner";
     await user.save();
 
-    return Response.json(vehicle, { status: 201 });
+    return Response.json(vehicle, { status });
   } catch (error) {
-    console.log(error);
     return Response.json(
       { message: `vehicle error ${error}` },
       { status: 500 },
@@ -78,7 +88,7 @@ export async function POST(req: Request) {
   }
 }
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     await connectDb();
 
@@ -92,11 +102,11 @@ export async function GET(req: NextRequest) {
       return Response.json({ message: "User not found" }, { status: 400 });
     }
 
-    let vehicle = await Vehicle.findOne({ owner: user._id });
+    const vehicle = await Vehicle.findOne({ owner: user._id });
     if (vehicle) {
       return Response.json(vehicle, { status: 200 });
     } else {
-      return null;
+      return Response.json(null, { status: 200 });
     }
   } catch (error) {
     return Response.json(

@@ -40,7 +40,7 @@ const VEHICLES = [
   },
 ];
 
-function page() {
+function Page() {
   const router = useRouter();
   const [vehicleType, setVehicleType] = useState("");
   const [vehicleNumber, setVehicleNumber] = useState("");
@@ -52,16 +52,18 @@ function page() {
     setError("");
     try {
       setLoading(true);
-      const { data } = await axios.post("/api/partner/onboarding/vehicle", {
+      await axios.post("/api/partner/onboarding/vehicle", {
         type: vehicleType,
         number: vehicleNumber,
         model: vehicleModel,
       });
-      setLoading(false);
-      console.log(data);
-    } catch (error: any) {
-      setError(error?.response?.data?.message ?? "Something went wrong");
-      console.log(error);
+      router.push("/partner/onboarding/documents");
+    } catch (error: unknown) {
+      const message = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : undefined;
+      setError(message ?? "Something went wrong");
+    } finally {
       setLoading(false);
     }
   };
@@ -93,7 +95,7 @@ function page() {
               Vehicle Type
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {VEHICLES.map((v, i) => {
+              {VEHICLES.map((v) => {
                 const Icon = v.icon;
                 const active = vehicleType == v.id;
 
@@ -167,4 +169,4 @@ function page() {
   );
 }
 
-export default page;
+export default Page;

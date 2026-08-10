@@ -38,10 +38,6 @@ export default async function connectDb(): Promise<typeof mongoose> {
   try {
     cached.connection = await cached.promise;
 
-    console.log(
-      `MongoDB connected: ${mongoose.connection.host}/${mongoose.connection.name}`,
-    );
-
     return cached.connection;
   } catch (error) {
     cached.promise = null;

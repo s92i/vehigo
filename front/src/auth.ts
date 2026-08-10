@@ -95,6 +95,21 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.id = user.id;
         token.email = user.email;
         token.role = user.role;
+      } else if (token.email) {
+        await connectDb();
+
+        const dbUser = await User.findOne({
+          email: token.email.trim().toLowerCase(),
+        })
+          .select("_id name email role")
+          .lean();
+
+        if (dbUser) {
+          token.id = dbUser._id.toString();
+          token.name = dbUser.name;
+          token.email = dbUser.email;
+          token.role = dbUser.role;
+        }
       }
 
       return token;

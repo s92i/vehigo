@@ -5,6 +5,7 @@ export interface UserProfile {
   name: string;
   email: string;
   role: "user" | "partner" | "admin";
+  partnerOnboardingSteps: number;
 }
 
 interface UserState {

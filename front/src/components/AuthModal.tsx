@@ -5,6 +5,7 @@ import { CircleDashed, Eye, EyeOff, Lock, Mail, User, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { signIn, useSession } from "next-auth/react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -22,6 +23,7 @@ type stepType = "login" | "signup" | "otp";
 
 const AuthModal = ({ open, onClose }: propType) => {
   const { update: updateSession } = useSession();
+  const router = useRouter();
   const [step, setStep] = useState<stepType>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -156,6 +158,7 @@ const AuthModal = ({ open, onClose }: propType) => {
 
       await updateSession();
       onClose();
+      router.refresh();
     } catch {
       setErr("Unable to sign in right now. Please try again.");
     } finally {
