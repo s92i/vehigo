@@ -1,4 +1,4 @@
-import { Document, model, models, Schema } from "mongoose";
+import { Document, Model, model, models, Schema } from "mongoose";
 
 export interface IUser extends Document {
   name: string;
@@ -10,6 +10,8 @@ export interface IUser extends Document {
   otpExpiresAt?: Date;
   partnerOnboardingSteps: number;
   mobileNumber?: string;
+  partnerStatus: "pending" | "approved" | "rejected";
+  rejectionReason?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -46,6 +48,16 @@ const userSchema = new Schema<IUser>(
     mobileNumber: {
       type: String,
     },
+    partnerStatus: {
+      type: String,
+      enum: ["pending", "approved", "rejected"],
+      default: "pending",
+    },
+    rejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+    },
     otp: {
       type: String,
     },
@@ -56,6 +68,7 @@ const userSchema = new Schema<IUser>(
   { timestamps: true },
 );
 
-const User = models.User || model("User", userSchema);
+const User: Model<IUser> =
+  (models.User as Model<IUser>) || model<IUser>("User", userSchema);
 
 export default User;

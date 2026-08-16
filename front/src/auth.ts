@@ -1,9 +1,10 @@
-import NextAuth from "next-auth";
+import NextAuth, { customFetch } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import connectDb from "./lib/db";
 import bcrypt from "bcryptjs";
 import Google from "next-auth/providers/google";
 import User from "./models/user.model";
+import { googleOAuthFetch } from "./lib/googleOAuthFetch";
 
 const authSecret = process.env.AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET;
 
@@ -61,6 +62,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     Google({
       clientId: process.env.AUTH_GOOGLE_ID,
       clientSecret: process.env.AUTH_GOOGLE_SECRET,
+      authorization: "https://accounts.google.com/o/oauth2/v2/auth",
+      token: "https://oauth2.googleapis.com/token",
+      userinfo: "https://openidconnect.googleapis.com/v1/userinfo",
+      [customFetch]: googleOAuthFetch,
     }),
   ],
   callbacks: {

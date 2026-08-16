@@ -61,6 +61,7 @@ export async function POST(req: Request) {
       vehicle.number = vehicleNumber;
       vehicle.model = model.trim();
       vehicle.status = "pending";
+      vehicle.rejectionReason = undefined;
       await vehicle.save();
     } else {
       vehicle = await Vehicle.create({

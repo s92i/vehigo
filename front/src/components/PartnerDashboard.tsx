@@ -1,10 +1,16 @@
 "use client";
 
 import { RootState } from "@/redux/store";
-import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { motion } from "motion/react";
-import { Check, Lock } from "lucide-react";
+import {
+  BadgeCheck,
+  Check,
+  Clock3,
+  LoaderCircle,
+  Lock,
+  TriangleAlert,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 
 type Step = {
@@ -27,16 +33,26 @@ const STEPS: Step[] = [
 const TOTAL_STEPS = STEPS.length;
 
 function PartnerDashboard() {
-  const [activeStep, setActiveStep] = useState(0);
   const router = useRouter();
 
   const { userData } = useSelector((state: RootState) => state.user);
 
-  useEffect(() => {
-    if (userData) {
-      setActiveStep(userData.partnerOnboardingSteps + 1);
-    }
-  }, [userData]);
+  if (!userData) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-linear-to-br from-gray-100 to-gray-200 text-gray-500">
+        <div className="flex items-center gap-3 text-sm font-medium">
+          <LoaderCircle className="animate-spin" size={20} />
+          Loading your partner account…
+        </div>
+      </div>
+    );
+  }
+
+  const activeStep = Math.min(
+    TOTAL_STEPS,
+    userData.partnerOnboardingSteps + 1,
+  );
+  const showReviewStatus = userData.partnerOnboardingSteps >= 3;
 
   const goToStep = (step: Step) => {
     if (step.route && step.id <= activeStep) {
@@ -55,6 +71,45 @@ function PartnerDashboard() {
             Complete all steps to activate your account
           </p>
         </div>
+        {showReviewStatus && (
+          <div
+            className={`rounded-3xl border p-6 shadow-sm ${
+              userData.partnerStatus === "approved"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+                : userData.partnerStatus === "rejected"
+                  ? "border-red-200 bg-red-50 text-red-950"
+                  : "border-amber-200 bg-amber-50 text-amber-950"
+            }`}
+            role="status"
+          >
+            <div className="flex items-start gap-3">
+              {userData.partnerStatus === "approved" ? (
+                <BadgeCheck className="mt-0.5 shrink-0" size={22} />
+              ) : userData.partnerStatus === "rejected" ? (
+                <TriangleAlert className="mt-0.5 shrink-0" size={22} />
+              ) : (
+                <Clock3 className="mt-0.5 shrink-0" size={22} />
+              )}
+              <div>
+                <p className="font-semibold">
+                  {userData.partnerStatus === "approved"
+                    ? "Your partner account is approved"
+                    : userData.partnerStatus === "rejected"
+                      ? "Your application needs changes"
+                      : "Your application is under review"}
+                </p>
+                <p className="mt-1 text-sm opacity-75">
+                  {userData.partnerStatus === "approved"
+                    ? "Your verification is complete and your account is ready."
+                    : userData.partnerStatus === "rejected"
+                      ? userData.rejectionReason ??
+                        "Review your application details before submitting again."
+                      : "We’ll update this page after an administrator completes the review."}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
         <div className="bg-white rounded-3xl p-10 shadow-xl border overflow-x-auto">
           <div className="relative min-w-[800px]">
             <div className="absolute top-7 left-0 w-full h-[3px] bg-gray-200 rounded-full" />
@@ -64,7 +119,7 @@ function PartnerDashboard() {
               className="absolute top-7 left-0 h-[3px] bg-black rounded-full"
             />
             <div className="relative flex justify-between">
-              {STEPS.map((s, index) => {
+              {STEPS.map((s) => {
                 const completed = s.id < activeStep;
                 const active = s.id == activeStep;
                 const locked = s.id > activeStep;

@@ -13,10 +13,31 @@ import {
 import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import {
+  advancePartnerOnboarding,
+  setPartnerReviewState,
+} from "@/redux/userSlice";
+import { useAppDispatch } from "@/redux/store";
 
 const SWIFT_BIC_REGEX = /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/;
-function page() {
+
+type BankSubmissionResponse = {
+  partnerOnboardingSteps: number;
+  partnerStatus: "pending";
+  rejectionReason: null;
+};
+
+const getRequestError = (error: unknown, fallback: string) => {
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data?.message ?? fallback;
+  }
+
+  return fallback;
+};
+
+function BankOnboardingPage() {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const [accountHolder, setAccountHolder] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [swiftBic, setSwiftBic] = useState("");
@@ -37,16 +58,31 @@ function page() {
   const handleBank = async () => {
     setLoading(true);
     setError("");
+
     try {
-      const { data } = await axios.post("/api/partner/onboarding/bank", {
-        accountHolder,
-        accountNumber,
-        swiftBic: sanitizedSwift,
-        mobileNumber,
-      });
+      const { data } = await axios.post<BankSubmissionResponse>(
+        "/api/partner/onboarding/bank",
+        {
+          accountHolder,
+          accountNumber,
+          swiftBic: sanitizedSwift,
+          mobileNumber,
+        },
+      );
+
+      dispatch(advancePartnerOnboarding(data.partnerOnboardingSteps));
+      dispatch(
+        setPartnerReviewState({
+          partnerStatus: data.partnerStatus,
+          rejectionReason: data.rejectionReason,
+        }),
+      );
+      router.replace("/");
+      router.refresh();
+    } catch (error: unknown) {
+      setError(getRequestError(error, "Unable to save bank details"));
+    } finally {
       setLoading(false);
-    } catch (error: any) {
-      setError(error?.response?.data?.message);
     }
   };
 
@@ -54,12 +90,16 @@ function page() {
     const handleGetBank = async () => {
       try {
         const { data } = await axios.get("/api/partner/onboarding/bank");
-        setAccountHolder(data.partnerBank.accountHolder);
-        setAccountNumber(data.partnerBank.accountNumber);
-        setSwiftBic(data.partnerBank.swiftBic);
+        if (!data.partnerBank) {
+          return;
+        }
+
+        setAccountHolder(data.partnerBank.accountHolder ?? "");
+        setAccountNumber(data.partnerBank.accountNumber ?? "");
+        setSwiftBic(data.partnerBank.swiftBic ?? "");
         setMobileNumber(data.mobileNumber);
-      } catch (error: any) {
-        setError(error?.response?.data?.message);
+      } catch (error: unknown) {
+        setError(getRequestError(error, "Unable to load bank details"));
       }
     };
     handleGetBank();
@@ -76,7 +116,7 @@ function page() {
         <div className="relative text-center">
           <button
             className="absolute left-0 top-0 w-9 h-9 rounded-full border border-gray-300 flex items-center justify-center hover:bg-gray-100 transition cursor-pointer"
-            onClick={() => router.back}
+            onClick={() => router.back()}
           >
             <ArrowLeft size={18} />
           </button>
@@ -149,7 +189,7 @@ function page() {
                 type="text"
                 id="bic"
                 placeholder="OPAHGB22XXX"
-                className={`flex-1 border-b pb-2 text-sm focus:outline-none ${!swiftBic && swiftBic.length > 0 ? "border-red-400 focus:border-red-500" : "border-gray-300 focus:border-black"}`}
+                className={`flex-1 border-b pb-2 text-sm focus:outline-none ${!isSwiftValid && swiftBic.length > 0 ? "border-red-400 focus:border-red-500" : "border-gray-300 focus:border-black"}`}
                 onChange={(e) => setSwiftBic(e.target.value)}
                 value={swiftBic.toUpperCase()}
               />
@@ -213,4 +253,4 @@ function page() {
   );
 }
 
-export default page;
+export default BankOnboardingPage;

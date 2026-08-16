@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-interface IPartnerDocs {
+export interface IPartnerDocs {
   owner: mongoose.Types.ObjectId;
   govId: string;
   registrationCert: string;
@@ -17,6 +17,7 @@ const partnerDocsSchema = new mongoose.Schema<IPartnerDocs>(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
+      unique: true,
     },
     govId: String,
     registrationCert: String,

@@ -20,6 +20,7 @@ type propType = {
 };
 
 type stepType = "login" | "signup" | "otp";
+type authAction = "google" | "login" | "signup" | "verify";
 
 const AuthModal = ({ open, onClose }: propType) => {
   const { update: updateSession } = useSession();
@@ -29,11 +30,12 @@ const AuthModal = ({ open, onClose }: propType) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [pendingAction, setPendingAction] = useState<authAction | null>(null);
   const [err, setErr] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
 
   const titleId = useId();
+  const loading = pendingAction !== null;
 
   useEffect(() => {
     if (!open) {
@@ -41,7 +43,7 @@ const AuthModal = ({ open, onClose }: propType) => {
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !loading) {
         onClose();
       }
     };
@@ -51,7 +53,7 @@ const AuthModal = ({ open, onClose }: propType) => {
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, onClose]);
+  }, [loading, open, onClose]);
 
   const switchStep = (nextStep: stepType) => {
     setErr("");
@@ -69,7 +71,7 @@ const AuthModal = ({ open, onClose }: propType) => {
   const handleSignup = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErr("");
-    setLoading(true);
+    setPendingAction("signup");
 
     try {
       await axios.post("/api/auth/register", {
@@ -89,7 +91,7 @@ const AuthModal = ({ open, onClose }: propType) => {
 
       setErr(message);
     } finally {
-      setLoading(false);
+      setPendingAction(null);
     }
   };
 
@@ -104,7 +106,7 @@ const AuthModal = ({ open, onClose }: propType) => {
       return;
     }
 
-    setLoading(true);
+    setPendingAction("verify");
 
     try {
       await axios.post("/api/auth/verify-email", {
@@ -124,7 +126,7 @@ const AuthModal = ({ open, onClose }: propType) => {
 
       setErr(message);
     } finally {
-      setLoading(false);
+      setPendingAction(null);
     }
   };
 
@@ -137,7 +139,7 @@ const AuthModal = ({ open, onClose }: propType) => {
       return;
     }
 
-    setLoading(true);
+    setPendingAction("login");
 
     try {
       const result = await signIn("credentials", {
@@ -162,19 +164,19 @@ const AuthModal = ({ open, onClose }: propType) => {
     } catch {
       setErr("Unable to sign in right now. Please try again.");
     } finally {
-      setLoading(false);
+      setPendingAction(null);
     }
   };
 
   const handleGoogleLogin = async () => {
     setErr("");
-    setLoading(true);
+    setPendingAction("google");
 
     try {
       await signIn("google", { redirectTo: window.location.href });
     } catch {
       setErr("Unable to start Google sign-in. Please try again.");
-      setLoading(false);
+      setPendingAction(null);
     }
   };
 
@@ -202,7 +204,7 @@ const AuthModal = ({ open, onClose }: propType) => {
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-90 flex items-center justify-center bg-black/80 px-4 backdrop-blur-md"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
+            if (event.target === event.currentTarget && !loading) {
               onClose();
             }
           }}
@@ -216,11 +218,13 @@ const AuthModal = ({ open, onClose }: propType) => {
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
+            aria-busy={loading}
           >
             <button
               type="button"
-              className="absolute right-4 top-4 cursor-pointer text-gray-500 transition hover:text-black"
+              className="absolute right-4 top-4 cursor-pointer text-gray-500 transition hover:text-black disabled:cursor-not-allowed disabled:opacity-40"
               onClick={onClose}
+              disabled={loading}
               aria-label="Close authentication dialog"
             >
               <X size={20} />
@@ -242,8 +246,17 @@ const AuthModal = ({ open, onClose }: propType) => {
               onClick={handleGoogleLogin}
               disabled={loading}
             >
-              <Image src="/google.png" alt="" width={20} height={20} />
-              Continue with Google
+              {pendingAction === "google" ? (
+                <>
+                  <CircleDashed size={18} className="animate-spin" />
+                  Connecting…
+                </>
+              ) : (
+                <>
+                  <Image src="/google.png" alt="" width={20} height={20} />
+                  Continue with Google
+                </>
+              )}
             </button>
             <div className="my-6 flex items-center gap-4">
               <div className="h-px flex-1 bg-black/10" />
@@ -268,6 +281,7 @@ const AuthModal = ({ open, onClose }: propType) => {
                       onKeyDown={submitLoginOnEnter}
                       value={email}
                       autoComplete="email"
+                      disabled={loading}
                       required
                       autoFocus
                     />
@@ -283,12 +297,14 @@ const AuthModal = ({ open, onClose }: propType) => {
                       onKeyDown={submitLoginOnEnter}
                       value={password}
                       autoComplete="current-password"
+                      disabled={loading}
                       required
                     />
                     <button
                       type="button"
                       className="shrink-0 cursor-pointer text-gray-500 transition hover:text-black"
                       onClick={() => setShowPassword((visible) => !visible)}
+                      disabled={loading}
                       aria-label={
                         showPassword ? "Hide password" : "Show password"
                       }
@@ -307,12 +323,11 @@ const AuthModal = ({ open, onClose }: propType) => {
                     className="flex h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-black font-semibold text-white transition hover:bg-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={loading}
                   >
-                    {loading ? (
-                      <CircleDashed
-                        size={18}
-                        className="animate-spin"
-                        aria-label="Signing in"
-                      />
+                    {pendingAction === "login" ? (
+                      <>
+                        <CircleDashed size={18} className="animate-spin" />
+                        <span className="ml-2">Signing in…</span>
+                      </>
                     ) : (
                       "Login"
                     )}
@@ -323,6 +338,7 @@ const AuthModal = ({ open, onClose }: propType) => {
                   <button
                     type="button"
                     onClick={() => switchStep("signup")}
+                    disabled={loading}
                     className="cursor-pointer font-medium text-black hover:underline"
                   >
                     Sign Up
@@ -347,6 +363,7 @@ const AuthModal = ({ open, onClose }: propType) => {
                       onChange={(event) => setName(event.target.value)}
                       value={name}
                       autoComplete="name"
+                      disabled={loading}
                       required
                       autoFocus
                     />
@@ -361,6 +378,7 @@ const AuthModal = ({ open, onClose }: propType) => {
                       onChange={(event) => setEmail(event.target.value)}
                       value={email}
                       autoComplete="email"
+                      disabled={loading}
                       required
                     />
                   </div>
@@ -374,6 +392,7 @@ const AuthModal = ({ open, onClose }: propType) => {
                       onChange={(event) => setPassword(event.target.value)}
                       value={password}
                       autoComplete="new-password"
+                      disabled={loading}
                       minLength={6}
                       required
                     />
@@ -381,6 +400,7 @@ const AuthModal = ({ open, onClose }: propType) => {
                       type="button"
                       className="shrink-0 cursor-pointer text-gray-500 transition hover:text-black"
                       onClick={() => setShowPassword((visible) => !visible)}
+                      disabled={loading}
                       aria-label={
                         showPassword ? "Hide password" : "Show password"
                       }
@@ -399,14 +419,13 @@ const AuthModal = ({ open, onClose }: propType) => {
                     className="flex h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-black font-semibold text-white transition hover:bg-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={loading}
                   >
-                    {!loading ? (
-                      "Send OTP"
+                    {pendingAction === "signup" ? (
+                      <>
+                        <CircleDashed size={18} className="animate-spin" />
+                        <span className="ml-2">Sending OTP…</span>
+                      </>
                     ) : (
-                      <CircleDashed
-                        size={18}
-                        className="animate-spin"
-                        color="white"
-                      />
+                      "Send OTP"
                     )}
                   </button>
                 </form>
@@ -415,6 +434,7 @@ const AuthModal = ({ open, onClose }: propType) => {
                   <button
                     type="button"
                     onClick={() => switchStep("login")}
+                    disabled={loading}
                     className="cursor-pointer font-medium text-black hover:underline"
                   >
                     Login
@@ -463,12 +483,11 @@ const AuthModal = ({ open, onClose }: propType) => {
                     className="mt-6 flex h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-black font-semibold text-white transition hover:bg-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={loading}
                   >
-                    {loading ? (
-                      <CircleDashed
-                        size={18}
-                        className="animate-spin"
-                        aria-label="Verifying email"
-                      />
+                    {pendingAction === "verify" ? (
+                      <>
+                        <CircleDashed size={18} className="animate-spin" />
+                        <span className="ml-2">Verifying…</span>
+                      </>
                     ) : (
                       "Verify and Create Account"
                     )}

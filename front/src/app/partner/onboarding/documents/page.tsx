@@ -7,6 +7,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 type DocsType = "govId" | "license" | "registrationCert";
+const ACCEPTED_DOCUMENT_TYPES =
+  "application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif";
+const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
 
 function Page() {
   const router = useRouter();
@@ -52,6 +55,11 @@ function Page() {
 
   const handleImage = (doc: DocsType, file: File | null) => {
     if (!file) return;
+
+    if (file.size > MAX_DOCUMENT_SIZE_BYTES) {
+      setError("Each document must be 10 MB or smaller");
+      return;
+    }
 
     setDocs((prev) => ({
       ...prev,
@@ -116,7 +124,7 @@ function Page() {
           <input
             type="file"
             hidden
-            accept="image/*,application/pdf"
+            accept={ACCEPTED_DOCUMENT_TYPES}
             onChange={(e) => handleImage("govId", e.target.files?.[0] || null)}
           />
         </motion.label>
@@ -149,7 +157,7 @@ function Page() {
           <input
             type="file"
             hidden
-            accept="image/*,application/pdf"
+            accept={ACCEPTED_DOCUMENT_TYPES}
             onChange={(e) =>
               handleImage("license", e.target.files?.[0] || null)
             }
@@ -184,7 +192,7 @@ function Page() {
           <input
             type="file"
             hidden
-            accept="image/*,application/pdf"
+            accept={ACCEPTED_DOCUMENT_TYPES}
             onChange={(e) =>
               handleImage("registrationCert", e.target.files?.[0] || null)
             }

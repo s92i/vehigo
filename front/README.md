@@ -16,6 +16,24 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Tigris document storage
+
+Partner documents are stored privately in Tigris and streamed through an
+authenticated admin endpoint. Configure these server-only environment variables:
+
+```dotenv
+AWS_ACCESS_KEY_ID=your_tigris_access_key
+AWS_SECRET_ACCESS_KEY=your_tigris_secret_key
+AWS_ENDPOINT_URL_S3=https://t3.storage.dev
+AWS_REGION=auto
+TIGRIS_BUCKET_NAME=vehigo-partner-documents
+```
+
+Never prefix the storage credentials with `NEXT_PUBLIC_`. The configured bucket
+must be private and already exist; uploads are written below
+`partner-documents/`. The storage key needs `GetObject`, `PutObject`, and
+`DeleteObject` permission for that bucket.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

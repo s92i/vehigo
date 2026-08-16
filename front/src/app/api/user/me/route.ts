@@ -22,7 +22,9 @@ export async function GET() {
     const user = await User.findOne({
       email: session.user.email.trim().toLowerCase(),
     })
-      .select("_id name email role partnerOnboardingSteps")
+      .select(
+        "_id name email role partnerOnboardingSteps partnerStatus rejectionReason",
+      )
       .lean();
 
     if (!user) {
@@ -42,6 +44,8 @@ export async function GET() {
       email: user.email,
       role: user.role,
       partnerOnboardingSteps: user.partnerOnboardingSteps ?? 0,
+      partnerStatus: user.partnerStatus ?? "pending",
+      rejectionReason: user.rejectionReason ?? null,
     });
   } catch (error) {
     console.error("Get current user error:", error);

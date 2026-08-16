@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 type vehicleType = "bike" | "car" | "loading" | "truck" | "auto";
 
-interface IVehicle {
+export interface IVehicle {
   owner: mongoose.Types.ObjectId;
   type: vehicleType;
   model: string;

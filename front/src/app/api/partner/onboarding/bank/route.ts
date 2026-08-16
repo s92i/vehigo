@@ -34,13 +34,23 @@ export async function POST(req: NextRequest) {
     );
 
     user.mobileNumber = mobileNumber;
-    if (user.partnerOnBoardingSteps < 3) {
-      user.partnerOnBoardingSteps = 3;
+    if (user.partnerOnboardingSteps < 3) {
+      user.partnerOnboardingSteps = 3;
     }
+    user.partnerStatus = "pending";
+    user.rejectionReason = undefined;
 
     await user.save();
 
-    return Response.json(partnerBank, { status: 201 });
+    return Response.json(
+      {
+        partnerBank,
+        partnerOnboardingSteps: user.partnerOnboardingSteps,
+        partnerStatus: user.partnerStatus,
+        rejectionReason: null,
+      },
+      { status: 201 },
+    );
   } catch (error) {
     return Response.json(
       { message: `partner bank error ${error}` },
@@ -49,7 +59,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     await connectDb();
 
@@ -69,9 +79,12 @@ export async function GET(req: NextRequest) {
         { mobileNumber: user.mobileNumber, partnerBank },
         { status: 201 },
       );
-    } else {
-      return null;
     }
+
+    return Response.json(
+      { mobileNumber: user.mobileNumber ?? "", partnerBank: null },
+      { status: 200 },
+    );
   } catch (error) {
     return Response.json(
       { message: `get partner bank error ${error}` },

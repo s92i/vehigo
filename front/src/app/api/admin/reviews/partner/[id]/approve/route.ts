@@ -1,0 +1,99 @@
+import { auth } from "@/auth";
+import connectDb from "@/lib/db";
+import PartnerBank from "@/models/partnerBank.model";
+import PartnerDocs from "@/models/partnerDocs.model";
+import User from "@/models/user.model";
+import Vehicle from "@/models/vehicle.model";
+import { isValidObjectId } from "mongoose";
+import { NextRequest } from "next/server";
+
+export async function POST(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    const session = await auth();
+
+    if (!session || !session.user?.email || session.user.role !== "admin") {
+      return Response.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
+    const partnerId = (await context.params).id;
+
+    if (!isValidObjectId(partnerId)) {
+      return Response.json({ message: "Invalid partner id" }, { status: 400 });
+    }
+
+    await connectDb();
+
+    const partner = await User.findOneAndUpdate(
+      {
+        _id: partnerId,
+        role: "partner",
+        partnerStatus: { $in: ["pending", "approved"] },
+      },
+      {
+        $set: { partnerStatus: "approved" },
+        $unset: { rejectionReason: 1 },
+      },
+      { new: true },
+    )
+      .select("partnerStatus")
+      .lean();
+
+    if (!partner) {
+      const existingPartner = await User.findOne({
+        _id: partnerId,
+        role: "partner",
+      })
+        .select("partnerStatus")
+        .lean();
+
+      if (!existingPartner) {
+        return Response.json({ message: "Partner not found" }, { status: 404 });
+      }
+
+      return Response.json(
+        { message: `Partner is already ${existingPartner.partnerStatus}` },
+        { status: 409 },
+      );
+    }
+
+    await Promise.all([
+      PartnerDocs.updateOne(
+        { owner: partnerId },
+        {
+          $set: { status: "approved" },
+          $unset: { rejectionReason: 1 },
+        },
+      ),
+      Vehicle.updateMany(
+        { owner: partnerId },
+        {
+          $set: { status: "approved", isActive: true },
+          $unset: { rejectionReason: 1 },
+        },
+      ),
+      PartnerBank.updateOne(
+        { owner: partnerId },
+        { $set: { status: "verified" } },
+      ),
+    ]);
+
+    return Response.json(
+      {
+        message: "Partner approved successfully",
+        partnerStatus: "approved" as const,
+        rejectionReason: null,
+      },
+      { status: 200 },
+    );
+  } catch (error) {
+    console.error("Partner approval failed", error);
+
+    return Response.json(
+      { message: "Unable to approve partner" },
+      { status: 500 },
+    );
+  }
+}

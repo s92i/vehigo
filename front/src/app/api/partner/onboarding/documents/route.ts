@@ -1,33 +1,109 @@
 import { auth } from "@/auth";
-import uploadOnCloudinary from "@/lib/cloudinary";
 import connectDb from "@/lib/db";
+import {
+  deleteTigrisObjects,
+  isTigrisObjectKey,
+  uploadPartnerDocument,
+  type PartnerDocumentType,
+} from "@/lib/tigris";
 import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
 import { NextRequest } from "next/server";
 
-const isSupportedDocument = (file: Blob) => {
-  const fileName =
-    "name" in file && typeof file.name === "string" ? file.name : "";
+export const runtime = "nodejs";
 
-  return (
-    file.type.startsWith("image/") ||
-    file.type === "application/pdf" ||
-    fileName.toLowerCase().endsWith(".pdf")
+const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
+const MAX_REQUEST_SIZE_BYTES = 31 * 1024 * 1024;
+
+type SupportedDocumentType =
+  | "application/pdf"
+  | "image/heic"
+  | "image/heif"
+  | "image/jpeg"
+  | "image/png"
+  | "image/webp";
+
+const supportedDocumentTypes = new Set<SupportedDocumentType>([
+  "application/pdf",
+  "image/heic",
+  "image/heif",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+const startsWithBytes = (bytes: Uint8Array, signature: number[]) =>
+  signature.every((byte, index) => bytes[index] === byte);
+
+const getVerifiedDocumentType = async (
+  file: Blob,
+): Promise<SupportedDocumentType | null> => {
+  if (!supportedDocumentTypes.has(file.type as SupportedDocumentType)) {
+    return null;
+  }
+
+  const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+
+  if (file.type === "application/pdf") {
+    return startsWithBytes(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])
+      ? "application/pdf"
+      : null;
+  }
+
+  if (file.type === "image/jpeg") {
+    return startsWithBytes(bytes, [0xff, 0xd8, 0xff]) ? "image/jpeg" : null;
+  }
+
+  if (file.type === "image/png") {
+    return startsWithBytes(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+      ? "image/png"
+      : null;
+  }
+
+  if (file.type === "image/webp") {
+    return startsWithBytes(bytes, [0x52, 0x49, 0x46, 0x46]) &&
+      startsWithBytes(bytes.slice(8), [0x57, 0x45, 0x42, 0x50])
+      ? "image/webp"
+      : null;
+  }
+
+  const isoBaseMediaType = String.fromCharCode(...bytes.slice(4, 12));
+  const isHeifFamily = /^ftyp(?:heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(
+    isoBaseMediaType,
   );
+
+  return isHeifFamily ? (file.type as SupportedDocumentType) : null;
+};
+
+const removeObjectsWithoutFailingRequest = async (objectKeys: string[]) => {
+  try {
+    await deleteTigrisObjects(objectKeys);
+  } catch (error) {
+    console.error("Unable to clean up Tigris document objects", error);
+  }
 };
 
 export async function POST(req: NextRequest) {
   try {
     await connectDb();
 
+    const contentLength = Number(req.headers.get("content-length"));
+
+    if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_SIZE_BYTES) {
+      return Response.json(
+        { message: "The combined upload must be 31 MB or smaller" },
+        { status: 413 },
+      );
+    }
+
     const session = await auth();
     if (!session || !session.user?.email) {
-      return Response.json({ message: "Unauthorized" }, { status: 400 });
+      return Response.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const user = await User.findOne({ email: session.user.email });
-    if (!user) {
-      return Response.json({ message: "User not found" }, { status: 400 });
+    if (!user || user.role !== "partner") {
+      return Response.json({ message: "Partner account required" }, { status: 403 });
     }
 
     const formdata = await req.formData();
@@ -49,72 +125,108 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (
-      !isSupportedDocument(govId) ||
-      !isSupportedDocument(license) ||
-      !isSupportedDocument(registrationCert)
-    ) {
+    const verifiedTypes = await Promise.all([
+      getVerifiedDocumentType(govId),
+      getVerifiedDocumentType(license),
+      getVerifiedDocumentType(registrationCert),
+    ]);
+
+    if (verifiedTypes.some((contentType) => contentType === null)) {
       return Response.json(
-        { message: "Only PDF and image documents are supported" },
+        { message: "Only valid PDF, JPEG, PNG, WebP, HEIC, and HEIF files are supported" },
         { status: 400 },
       );
     }
 
-    const updatePayload: {
-      status: "pending";
-      govId?: string;
-      license?: string;
-      registrationCert?: string;
-    } = {
-      status: "pending",
-    };
+    const documents: Array<{
+      documentType: PartnerDocumentType;
+      file: Blob;
+    }> = [
+      { documentType: "government-id", file: govId },
+      { documentType: "driving-license", file: license },
+      {
+        documentType: "registration-certificate",
+        file: registrationCert,
+      },
+    ];
 
-    if (govId) {
-      const url = await uploadOnCloudinary(govId);
-      if (!url) {
-        return Response.json(
-          { message: "Gov ID upload failed" },
-          { status: 500 },
-        );
-      }
-      updatePayload.govId = url;
-    }
-
-    if (license) {
-      const url = await uploadOnCloudinary(license);
-      if (!url) {
-        return Response.json(
-          { message: "License upload failed" },
-          { status: 500 },
-        );
-      }
-      updatePayload.license = url;
-    }
-
-    if (registrationCert) {
-      const url = await uploadOnCloudinary(registrationCert);
-      if (!url) {
-        return Response.json(
-          { message: "Registration upload failed" },
-          { status: 500 },
-        );
-      }
-      updatePayload.registrationCert = url;
-    }
-
-    const partnerDocs = await PartnerDocs.findOneAndUpdate(
-      { owner: user._id },
-      { $set: updatePayload },
-      { upsert: true, new: true },
+    const oversizedDocument = documents.find(
+      ({ file }) => file.size > MAX_DOCUMENT_SIZE_BYTES,
     );
 
-    if (user.partnerOnboardingSteps < 2) {
-      user.partnerOnboardingSteps = 2;
+    if (oversizedDocument) {
+      return Response.json(
+        { message: "Each document must be 10 MB or smaller" },
+        { status: 413 },
+      );
     }
 
-    await user.save();
+    let uploadedKeys: string[] = [];
+    let documentsUpdated = false;
 
-    return Response.json(partnerDocs, { status: 201 });
+    try {
+      const uploadResults = await Promise.allSettled(
+        documents.map(({ documentType, file }) =>
+          uploadPartnerDocument({
+            documentType,
+            file,
+            ownerId: String(user._id),
+          }),
+        ),
+      );
+
+      uploadedKeys = uploadResults.flatMap((result) =>
+        result.status === "fulfilled" ? [result.value] : [],
+      );
+
+      const failedUpload = uploadResults.find(
+        (result) => result.status === "rejected",
+      );
+
+      if (failedUpload?.status === "rejected") {
+        throw failedUpload.reason;
+      }
+
+      const updatePayload = {
+        govId: uploadedKeys[0],
+        license: uploadedKeys[1],
+        registrationCert: uploadedKeys[2],
+        status: "pending" as const,
+      };
+
+      const partnerDocs = await PartnerDocs.findOneAndUpdate(
+        { owner: user._id },
+        {
+          $set: updatePayload,
+          $unset: { rejectionReason: 1 },
+        },
+        { upsert: true, new: false },
+      );
+      documentsUpdated = true;
+
+      const previousKeys = partnerDocs
+        ? [partnerDocs.govId, partnerDocs.license, partnerDocs.registrationCert]
+            .filter(isTigrisObjectKey)
+            .filter((key) => !uploadedKeys.includes(key))
+        : [];
+
+      await removeObjectsWithoutFailingRequest(previousKeys);
+
+      await User.updateOne(
+        { _id: user._id, partnerOnboardingSteps: { $lt: 2 } },
+        { $set: { partnerOnboardingSteps: 2 } },
+      );
+
+      const storedPartnerDocs = await PartnerDocs.findOne({ owner: user._id });
+
+      return Response.json(storedPartnerDocs, { status: 201 });
+    } catch (error) {
+      if (!documentsUpdated) {
+        await removeObjectsWithoutFailingRequest(uploadedKeys);
+      }
+
+      throw error;
+    }
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Unexpected upload error";
@@ -125,88 +237,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-
-/*export async function GET(req: NextRequest) {
-  try {
-    await connectDb();
-
-    const session = await auth();
-    if (!session || !session.user?.email) {
-      return Response.json({ message: "Unauthorized" }, { status: 400 });
-    }
-
-    const user = await User.findOne({ email: session.user.email });
-    if (!user) {
-      return Response.json({ message: "User not found" }, { status: 400 });
-    }
-
-    const formdata = await req.formData();
-    const govId = formdata.get("govId") as Blob | null;
-    const license = formdata.get("license") as Blob | null;
-    const registrationCert = formdata.get("registrationCert") as Blob | null;
-
-    if (!govId || !license || !registrationCert) {
-      return Response.json(
-        { message: "All documents are required" },
-        { status: 400 },
-      );
-    }
-
-    const updatePayload: any = {
-      status: "pending",
-    };
-
-    if (govId) {
-      const url = await uploadOnCloudinary(govId);
-      if (!url) {
-        return Response.json(
-          { message: "Gov ID upload failed" },
-          { status: 500 },
-        );
-      }
-      updatePayload.govId = url;
-    }
-
-    if (license) {
-      const url = await uploadOnCloudinary(license);
-      if (!url) {
-        return Response.json(
-          { message: "License upload failed" },
-          { status: 500 },
-        );
-      }
-      updatePayload.license = url;
-    }
-
-    if (registrationCert) {
-      const url = await uploadOnCloudinary(registrationCert);
-      if (!url) {
-        return Response.json(
-          { message: "Registration upload failed" },
-          { status: 500 },
-        );
-      }
-      updatePayload.registrationCert = url;
-    }
-
-    const partnerDocs = await PartnerDocs.findOneAndUpdate(
-      { owner: user._id },
-      { $set: updatePayload },
-      { upsert: true, new: true },
-    );
-
-    if (user.partnerOnBoardingSteps < 2) {
-      user.partnerOnBoardingSteps = 2;
-    }
-
-    await user.save();
-
-    return Response.json(partnerDocs, { status: 201 });
-  } catch (error) {
-    return Response.json(
-      { message: `partner docs error ${error}` },
-      { status: 201 },
-    );
-  }
-}
-*/
