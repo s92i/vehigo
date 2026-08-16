@@ -10,7 +10,7 @@ export async function GET() {
 
     const session = await auth();
     if (!session || !session.user?.email || session.user.role !== "admin") {
-      return Response.json({ message: "Unauthorized" }, { status: 400 });
+      return Response.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const [
@@ -59,10 +59,10 @@ export async function GET() {
       { status: 200 },
     );
   } catch (error) {
+    console.error("Unable to load admin dashboard", error);
+
     return NextResponse.json(
-      {
-        message: `admin dashboard error ${error}`,
-      },
+      { message: "Unable to load admin dashboard" },
       { status: 500 },
     );
   }

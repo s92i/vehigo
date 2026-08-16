@@ -77,9 +77,12 @@ function ContentList({ data, type }: ContentListProps) {
                 whileTap={{ scale: 0.96 }}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-sm font-semibold transition-colors cursor-pointer"
                 onClick={() => {
-                  type == "partner"
-                    ? router.push(`/admin/reviews/partner/${item._id}`)
-                    : router.push(`/admin/reviews/vehicle/${item._id}`);
+                  if (type === "partner") {
+                    router.push(`/admin/reviews/partner/${item._id}`);
+                    return;
+                  }
+
+                  router.push(`/admin/reviews/vehicle/${item._id}`);
                 }}
               >
                 Reviews <ArrowRight size={15} />

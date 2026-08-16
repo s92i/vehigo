@@ -19,9 +19,9 @@ const partnerDocsSchema = new mongoose.Schema<IPartnerDocs>(
       required: true,
       unique: true,
     },
-    govId: String,
-    registrationCert: String,
-    license: String,
+    govId: { type: String, required: true },
+    registrationCert: { type: String, required: true },
+    license: { type: String, required: true },
     status: {
       type: String,
       enum: ["approved", "rejected", "pending"],

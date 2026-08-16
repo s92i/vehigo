@@ -1,45 +1,101 @@
-import { auth } from "@/auth";
-import connectDb from "@/lib/db";
+import {
+  onboardingErrorResponse,
+  requireOnboardingUser,
+} from "@/features/partner/onboarding/server/current-user";
+import {
+  isAccountHolderValid,
+  isBankAccountValid,
+  isMobileNumberValid,
+  isSwiftBicValid,
+  normalizeBankAccount,
+  normalizeMobileNumber,
+  normalizeSwiftBic,
+} from "@/features/partner/onboarding/validation";
 import PartnerBank from "@/models/partnerBank.model";
-import User from "@/models/user.model";
 import { NextRequest } from "next/server";
+
+type BankRequestBody = {
+  accountHolder?: unknown;
+  accountNumber?: unknown;
+  mobileNumber?: unknown;
+  swiftBic?: unknown;
+};
+
+const isDuplicateKeyError = (error: unknown) =>
+  typeof error === "object" && error !== null && "code" in error && error.code === 11000;
 
 export async function POST(req: NextRequest) {
   try {
-    await connectDb();
+    const user = await requireOnboardingUser({
+      allowedRoles: ["partner"],
+      minimumCompletedStep: 2,
+    });
 
-    const session = await auth();
-    if (!session || !session.user?.email) {
-      return Response.json({ message: "Unauthorized" }, { status: 400 });
+    let body: BankRequestBody;
+
+    try {
+      body = (await req.json()) as BankRequestBody;
+    } catch {
+      return Response.json({ message: "Invalid request body" }, { status: 400 });
     }
 
-    const user = await User.findOne({ email: session.user.email });
-    if (!user) {
-      return Response.json({ message: "User not found" }, { status: 400 });
-    }
-
-    const { accountHolder, accountNumber, swiftBic, mobileNumber } =
-      await req.json();
-    if (!accountHolder || !accountNumber || !swiftBic || !mobileNumber) {
+    if (
+      typeof body.accountHolder !== "string" ||
+      typeof body.accountNumber !== "string" ||
+      typeof body.swiftBic !== "string" ||
+      typeof body.mobileNumber !== "string"
+    ) {
       return Response.json(
-        { message: "Please fill the required fields" },
+        { message: "Complete all payout fields" },
+        { status: 400 },
+      );
+    }
+
+    if (!isAccountHolderValid(body.accountHolder)) {
+      return Response.json(
+        { message: "Account holder name must be 3 to 100 characters" },
+        { status: 400 },
+      );
+    }
+
+    if (!isBankAccountValid(body.accountNumber)) {
+      return Response.json(
+        { message: "Enter a valid account number or IBAN" },
+        { status: 400 },
+      );
+    }
+
+    if (!isSwiftBicValid(body.swiftBic)) {
+      return Response.json(
+        { message: "Enter a valid SWIFT/BIC" },
+        { status: 400 },
+      );
+    }
+
+    if (!isMobileNumberValid(body.mobileNumber)) {
+      return Response.json(
+        { message: "Enter a valid international mobile number" },
         { status: 400 },
       );
     }
 
     const partnerBank = await PartnerBank.findOneAndUpdate(
       { owner: user._id },
-      { accountHolder, accountNumber, swiftBic, status: "added" },
-      { upsert: true, new: true },
+      {
+        $set: {
+          accountHolder: body.accountHolder.trim(),
+          accountNumber: normalizeBankAccount(body.accountNumber),
+          swiftBic: normalizeSwiftBic(body.swiftBic),
+          status: "added",
+        },
+      },
+      { new: true, runValidators: true, upsert: true },
     );
 
-    user.mobileNumber = mobileNumber;
-    if (user.partnerOnboardingSteps < 3) {
-      user.partnerOnboardingSteps = 3;
-    }
+    user.mobileNumber = normalizeMobileNumber(body.mobileNumber);
+    user.partnerOnboardingSteps = 3;
     user.partnerStatus = "pending";
     user.rejectionReason = undefined;
-
     await user.save();
 
     return Response.json(
@@ -49,46 +105,38 @@ export async function POST(req: NextRequest) {
         partnerStatus: user.partnerStatus,
         rejectionReason: null,
       },
-      { status: 201 },
+      { status: 200 },
     );
   } catch (error) {
-    return Response.json(
-      { message: `partner bank error ${error}` },
-      { status: 500 },
-    );
+    if (isDuplicateKeyError(error)) {
+      return Response.json(
+        { message: "This payout account is already in use" },
+        { status: 409 },
+      );
+    }
+
+    return onboardingErrorResponse(error, "Unable to save payout details");
   }
 }
 
 export async function GET() {
   try {
-    await connectDb();
-
-    const session = await auth();
-    if (!session || !session.user?.email) {
-      return Response.json({ message: "Unauthorized" }, { status: 400 });
-    }
-
-    const user = await User.findOne({ email: session.user.email });
-    if (!user) {
-      return Response.json({ message: "User not found" }, { status: 400 });
-    }
-
-    const partnerBank = await PartnerBank.findOne({ owner: user._id });
-    if (partnerBank) {
-      return Response.json(
-        { mobileNumber: user.mobileNumber, partnerBank },
-        { status: 201 },
-      );
-    }
+    const user = await requireOnboardingUser({
+      allowedRoles: ["partner"],
+      minimumCompletedStep: 2,
+    });
+    const partnerBank = await PartnerBank.findOne({ owner: user._id })
+      .select("accountHolder accountNumber swiftBic status")
+      .lean();
 
     return Response.json(
-      { mobileNumber: user.mobileNumber ?? "", partnerBank: null },
+      {
+        mobileNumber: user.mobileNumber ?? "",
+        partnerBank,
+      },
       { status: 200 },
     );
   } catch (error) {
-    return Response.json(
-      { message: `get partner bank error ${error}` },
-      { status: 500 },
-    );
+    return onboardingErrorResponse(error, "Unable to load payout details");
   }
 }

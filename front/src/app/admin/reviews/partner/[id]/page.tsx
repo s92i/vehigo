@@ -1,8 +1,8 @@
 "use client";
 
-import type { PartnerReviewResponse } from "@/app/api/admin/reviews/partner/[id]/route";
-import AnimatedCard from "@/components/AnimatedCard";
-import DocPreview from "@/components/DocPreview";
+import type { PartnerReviewResponse } from "@/features/admin/partner-review/types";
+import AnimatedCard from "@/features/admin/components/AnimatedCard";
+import DocPreview from "@/features/admin/components/DocPreview";
 import axios from "axios";
 import {
   ArrowLeft,

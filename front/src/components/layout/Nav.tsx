@@ -3,7 +3,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import {
   Bike,
-  CalendarCheck2,
   Car,
   ChevronRight,
   LayoutDashboard,
@@ -23,13 +22,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { setUserData } from "@/redux/userSlice";
 import { useAppDispatch, useAppSelector } from "@/redux/store";
-import AuthModal from "./AuthModal";
+import AuthModal from "@/features/auth/components/AuthModal";
 
 const NAV_ITEMS = [
   { label: "Home", href: "/" },
-  { label: "Bookings", href: "/bookings" },
-  { label: "About Us", href: "/about-us" },
-  { label: "Contact", href: "/contact" },
+  { label: "Vehicles", href: "/#vehicle-categories" },
 ];
 
 type OpenPanel = "navigation" | "profile" | null;
@@ -73,14 +70,8 @@ const Nav = () => {
           {
             label: "Admin dashboard",
             description: "Manage the platform",
-            href: "/admin",
+            href: "/",
             icon: ShieldCheck,
-          },
-          {
-            label: "All bookings",
-            description: "Review reservations",
-            href: "/bookings",
-            icon: CalendarCheck2,
           },
         ]
       : role === "partner"
@@ -88,24 +79,11 @@ const Nav = () => {
             {
               label: "Partner dashboard",
               description: "Manage your fleet",
-              href: "/partner",
+              href: "/",
               icon: LayoutDashboard,
             },
-            {
-              label: "My bookings",
-              description: "Track your reservations",
-              href: "/bookings",
-              icon: CalendarCheck2,
-            },
           ]
-        : [
-            {
-              label: "My bookings",
-              description: "Track your reservations",
-              href: "/bookings",
-              icon: CalendarCheck2,
-            },
-          ];
+        : [];
 
   useEffect(() => {
     if (!openPanel) {

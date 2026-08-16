@@ -81,10 +81,12 @@ export const isTigrisObjectKey = (value: unknown): value is string =>
   typeof value === "string" && TIGRIS_OBJECT_KEY_PATTERN.test(value);
 
 export const uploadPartnerDocument = async ({
+  contentType,
   documentType,
   file,
   ownerId,
 }: {
+  contentType?: string;
   documentType: PartnerDocumentType;
   file: Blob;
   ownerId: string;
@@ -94,8 +96,8 @@ export const uploadPartnerDocument = async ({
   }
 
   const safeOwnerId = ownerId.replace(/[^a-zA-Z0-9_-]/g, "_");
-  const contentType = getContentType(file);
-  const extension = getSafeExtension(contentType);
+  const verifiedContentType = contentType ?? getContentType(file);
+  const extension = getSafeExtension(verifiedContentType);
   const objectKey = `${PARTNER_DOCUMENT_PREFIX}${safeOwnerId}/${documentType}/${randomUUID()}.${extension}`;
   const body = Buffer.from(await file.arrayBuffer());
 
@@ -106,7 +108,7 @@ export const uploadPartnerDocument = async ({
       CacheControl: "private, no-store",
       ContentDisposition: `inline; filename="${documentType}.${extension}"`,
       ContentLength: body.length,
-      ContentType: contentType,
+      ContentType: verifiedContentType,
       Key: objectKey,
     }),
   );

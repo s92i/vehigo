@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import AuthModal from "./AuthModal";
+import AuthModal from "@/features/auth/components/AuthModal";
 import HeroSection from "./HeroSection";
 import VehicleSlider from "./VehicleSlider";
 

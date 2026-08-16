@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
+import { isTigrisObjectKey } from "@/lib/tigris";
 import PartnerBank from "@/models/partnerBank.model";
 import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
@@ -26,10 +27,41 @@ export async function POST(
 
     await connectDb();
 
+    const [application, vehicle, documents, bank] = await Promise.all([
+      User.findOne({ _id: partnerId, role: "partner" })
+        .select("partnerOnboardingSteps")
+        .lean(),
+      Vehicle.findOne({ owner: partnerId }).select("_id").lean(),
+      PartnerDocs.findOne({ owner: partnerId })
+        .select("govId license registrationCert")
+        .lean(),
+      PartnerBank.findOne({ owner: partnerId }).select("_id").lean(),
+    ]);
+
+    if (!application) {
+      return Response.json({ message: "Partner not found" }, { status: 404 });
+    }
+
+    const applicationComplete =
+      application.partnerOnboardingSteps >= 3 &&
+      Boolean(vehicle) &&
+      Boolean(bank) &&
+      isTigrisObjectKey(documents?.govId) &&
+      isTigrisObjectKey(documents?.license) &&
+      isTigrisObjectKey(documents?.registrationCert);
+
+    if (!applicationComplete) {
+      return Response.json(
+        { message: "The partner application is incomplete" },
+        { status: 409 },
+      );
+    }
+
     const partner = await User.findOneAndUpdate(
       {
         _id: partnerId,
         role: "partner",
+        partnerOnboardingSteps: { $gte: 3 },
         partnerStatus: { $in: ["pending", "approved"] },
       },
       {

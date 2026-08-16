@@ -1,5 +1,12 @@
-import { auth } from "@/auth";
-import connectDb from "@/lib/db";
+import {
+  onboardingErrorResponse,
+  requireOnboardingUser,
+} from "@/features/partner/onboarding/server/current-user";
+import type { PartnerDocumentField } from "@/features/partner/onboarding/types";
+import {
+  MAX_DOCUMENT_SIZE_BYTES,
+  type AcceptedDocumentType,
+} from "@/features/partner/onboarding/validation";
 import {
   deleteTigrisObjects,
   isTigrisObjectKey,
@@ -7,86 +14,81 @@ import {
   type PartnerDocumentType,
 } from "@/lib/tigris";
 import PartnerDocs from "@/models/partnerDocs.model";
-import User from "@/models/user.model";
 import { NextRequest } from "next/server";
 
 export const runtime = "nodejs";
 
-const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
 const MAX_REQUEST_SIZE_BYTES = 31 * 1024 * 1024;
 
-type SupportedDocumentType =
-  | "application/pdf"
-  | "image/heic"
-  | "image/heif"
-  | "image/jpeg"
-  | "image/png"
-  | "image/webp";
-
-const supportedDocumentTypes = new Set<SupportedDocumentType>([
-  "application/pdf",
-  "image/heic",
-  "image/heif",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
+const DOCUMENT_FIELDS: Array<{
+  field: PartnerDocumentField;
+  storageType: PartnerDocumentType;
+}> = [
+  { field: "govId", storageType: "government-id" },
+  { field: "license", storageType: "driving-license" },
+  {
+    field: "registrationCert",
+    storageType: "registration-certificate",
+  },
+];
 
 const startsWithBytes = (bytes: Uint8Array, signature: number[]) =>
   signature.every((byte, index) => bytes[index] === byte);
 
 const getVerifiedDocumentType = async (
   file: Blob,
-): Promise<SupportedDocumentType | null> => {
-  if (!supportedDocumentTypes.has(file.type as SupportedDocumentType)) {
-    return null;
-  }
-
+): Promise<AcceptedDocumentType | null> => {
   const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
 
-  if (file.type === "application/pdf") {
-    return startsWithBytes(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])
-      ? "application/pdf"
-      : null;
+  if (startsWithBytes(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])) {
+    return "application/pdf";
   }
 
-  if (file.type === "image/jpeg") {
-    return startsWithBytes(bytes, [0xff, 0xd8, 0xff]) ? "image/jpeg" : null;
+  if (startsWithBytes(bytes, [0xff, 0xd8, 0xff])) {
+    return "image/jpeg";
   }
 
-  if (file.type === "image/png") {
-    return startsWithBytes(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-      ? "image/png"
-      : null;
+  if (
+    startsWithBytes(bytes, [
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ])
+  ) {
+    return "image/png";
   }
 
-  if (file.type === "image/webp") {
-    return startsWithBytes(bytes, [0x52, 0x49, 0x46, 0x46]) &&
-      startsWithBytes(bytes.slice(8), [0x57, 0x45, 0x42, 0x50])
-      ? "image/webp"
-      : null;
+  if (
+    startsWithBytes(bytes, [0x52, 0x49, 0x46, 0x46]) &&
+    startsWithBytes(bytes.slice(8), [0x57, 0x45, 0x42, 0x50])
+  ) {
+    return "image/webp";
   }
 
   const isoBaseMediaType = String.fromCharCode(...bytes.slice(4, 12));
-  const isHeifFamily = /^ftyp(?:heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(
-    isoBaseMediaType,
-  );
 
-  return isHeifFamily ? (file.type as SupportedDocumentType) : null;
+  if (/^ftyp(?:heic|heix|hevc|hevx|heim|heis)$/.test(isoBaseMediaType)) {
+    return "image/heic";
+  }
+
+  if (/^ftyp(?:mif1|msf1)$/.test(isoBaseMediaType)) {
+    return "image/heif";
+  }
+
+  return null;
 };
 
 const removeObjectsWithoutFailingRequest = async (objectKeys: string[]) => {
   try {
     await deleteTigrisObjects(objectKeys);
   } catch (error) {
-    console.error("Unable to clean up Tigris document objects", error);
+    console.error("Unable to clean up partner document objects", error);
   }
 };
 
 export async function POST(req: NextRequest) {
-  try {
-    await connectDb();
+  const uploadedKeys: string[] = [];
+  let documentsUpdated = false;
 
+  try {
     const contentLength = Number(req.headers.get("content-length"));
 
     if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_SIZE_BYTES) {
@@ -96,144 +98,173 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const session = await auth();
-    if (!session || !session.user?.email) {
-      return Response.json({ message: "Unauthorized" }, { status: 401 });
-    }
-
-    const user = await User.findOne({ email: session.user.email });
-    if (!user || user.role !== "partner") {
-      return Response.json({ message: "Partner account required" }, { status: 403 });
-    }
-
-    const formdata = await req.formData();
-    const govId = formdata.get("govId");
-    const license = formdata.get("license");
-    const registrationCert = formdata.get("registrationCert");
-
-    if (
-      !(govId instanceof Blob) ||
-      !(license instanceof Blob) ||
-      !(registrationCert instanceof Blob) ||
-      !govId.size ||
-      !license.size ||
-      !registrationCert.size
-    ) {
-      return Response.json(
-        { message: "All documents are required" },
-        { status: 400 },
-      );
-    }
-
-    const verifiedTypes = await Promise.all([
-      getVerifiedDocumentType(govId),
-      getVerifiedDocumentType(license),
-      getVerifiedDocumentType(registrationCert),
-    ]);
-
-    if (verifiedTypes.some((contentType) => contentType === null)) {
-      return Response.json(
-        { message: "Only valid PDF, JPEG, PNG, WebP, HEIC, and HEIF files are supported" },
-        { status: 400 },
-      );
-    }
-
-    const documents: Array<{
-      documentType: PartnerDocumentType;
+    const user = await requireOnboardingUser({
+      allowedRoles: ["partner"],
+      minimumCompletedStep: 1,
+    });
+    const existingDocuments = await PartnerDocs.findOne({ owner: user._id });
+    const formData = await req.formData();
+    const uploads: Array<{
+      contentType: AcceptedDocumentType;
+      field: PartnerDocumentField;
       file: Blob;
-    }> = [
-      { documentType: "government-id", file: govId },
-      { documentType: "driving-license", file: license },
-      {
-        documentType: "registration-certificate",
-        file: registrationCert,
-      },
-    ];
+      storageType: PartnerDocumentType;
+    }> = [];
 
-    const oversizedDocument = documents.find(
-      ({ file }) => file.size > MAX_DOCUMENT_SIZE_BYTES,
+    for (const document of DOCUMENT_FIELDS) {
+      const value = formData.get(document.field);
+
+      if (value === null) {
+        continue;
+      }
+
+      if (!(value instanceof Blob) || !value.size) {
+        return Response.json(
+          { message: `The ${document.field} document is invalid` },
+          { status: 400 },
+        );
+      }
+
+      if (value.size > MAX_DOCUMENT_SIZE_BYTES) {
+        return Response.json(
+          { message: "Each document must be 10 MB or smaller" },
+          { status: 413 },
+        );
+      }
+
+      const contentType = await getVerifiedDocumentType(value);
+
+      if (!contentType) {
+        return Response.json(
+          {
+            message:
+              "Only valid PDF, JPEG, PNG, WebP, HEIC, and HEIF files are supported",
+          },
+          { status: 400 },
+        );
+      }
+
+      uploads.push({
+        contentType,
+        field: document.field,
+        file: value,
+        storageType: document.storageType,
+      });
+    }
+
+    const missingDocument = DOCUMENT_FIELDS.find(
+      ({ field }) =>
+        !uploads.some((upload) => upload.field === field) &&
+        !isTigrisObjectKey(existingDocuments?.[field]),
     );
 
-    if (oversizedDocument) {
+    if (missingDocument) {
       return Response.json(
-        { message: "Each document must be 10 MB or smaller" },
-        { status: 413 },
+        { message: "Add all three required documents before continuing" },
+        { status: 400 },
       );
     }
 
-    let uploadedKeys: string[] = [];
-    let documentsUpdated = false;
-
-    try {
-      const uploadResults = await Promise.allSettled(
-        documents.map(({ documentType, file }) =>
-          uploadPartnerDocument({
-            documentType,
-            file,
-            ownerId: String(user._id),
-          }),
-        ),
-      );
-
-      uploadedKeys = uploadResults.flatMap((result) =>
-        result.status === "fulfilled" ? [result.value] : [],
-      );
-
-      const failedUpload = uploadResults.find(
-        (result) => result.status === "rejected",
-      );
-
-      if (failedUpload?.status === "rejected") {
-        throw failedUpload.reason;
+    if (!uploads.length) {
+      if (user.partnerOnboardingSteps < 2) {
+        user.partnerOnboardingSteps = 2;
+        await user.save();
       }
 
-      const updatePayload = {
-        govId: uploadedKeys[0],
-        license: uploadedKeys[1],
-        registrationCert: uploadedKeys[2],
-        status: "pending" as const,
-      };
-
-      const partnerDocs = await PartnerDocs.findOneAndUpdate(
-        { owner: user._id },
+      return Response.json(
         {
-          $set: updatePayload,
-          $unset: { rejectionReason: 1 },
+          documents: {
+            govId: true,
+            license: true,
+            registrationCert: true,
+          },
+          partnerOnboardingSteps: user.partnerOnboardingSteps,
         },
-        { upsert: true, new: false },
+        { status: 200 },
       );
-      documentsUpdated = true;
-
-      const previousKeys = partnerDocs
-        ? [partnerDocs.govId, partnerDocs.license, partnerDocs.registrationCert]
-            .filter(isTigrisObjectKey)
-            .filter((key) => !uploadedKeys.includes(key))
-        : [];
-
-      await removeObjectsWithoutFailingRequest(previousKeys);
-
-      await User.updateOne(
-        { _id: user._id, partnerOnboardingSteps: { $lt: 2 } },
-        { $set: { partnerOnboardingSteps: 2 } },
-      );
-
-      const storedPartnerDocs = await PartnerDocs.findOne({ owner: user._id });
-
-      return Response.json(storedPartnerDocs, { status: 201 });
-    } catch (error) {
-      if (!documentsUpdated) {
-        await removeObjectsWithoutFailingRequest(uploadedKeys);
-      }
-
-      throw error;
     }
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Unexpected upload error";
+
+    const uploadResults = await Promise.allSettled(
+      uploads.map((upload) =>
+        uploadPartnerDocument({
+          contentType: upload.contentType,
+          documentType: upload.storageType,
+          file: upload.file,
+          ownerId: String(user._id),
+        }),
+      ),
+    );
+
+    const uploadedDocuments: Array<{
+      field: PartnerDocumentField;
+      key: string;
+    }> = [];
+
+    uploadResults.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        uploadedKeys.push(result.value);
+        uploadedDocuments.push({
+          field: uploads[index].field,
+          key: result.value,
+        });
+      }
+    });
+
+    const failedUpload = uploadResults.find(
+      (result) => result.status === "rejected",
+    );
+
+    if (failedUpload?.status === "rejected") {
+      throw failedUpload.reason;
+    }
+
+    const updatedFields = Object.fromEntries(
+      uploadedDocuments.map(({ field, key }) => [field, key]),
+    );
+    const previousKeys = uploadedDocuments.flatMap(({ field }) => {
+      const previousKey = existingDocuments?.[field];
+      return isTigrisObjectKey(previousKey) ? [previousKey] : [];
+    });
+
+    await PartnerDocs.findOneAndUpdate(
+      { owner: user._id },
+      {
+        $set: { ...updatedFields, status: "pending" },
+        $unset: { rejectionReason: 1 },
+      },
+      { new: true, runValidators: true, upsert: true },
+    );
+    documentsUpdated = true;
+
+    user.partnerOnboardingSteps = 2;
+    user.partnerStatus = "pending";
+    user.rejectionReason = undefined;
+    await user.save();
+
+    await removeObjectsWithoutFailingRequest(previousKeys);
+
+    const storedDocuments = await PartnerDocs.findOne({ owner: user._id })
+      .select("govId license registrationCert")
+      .lean();
 
     return Response.json(
-      { message: `Document upload failed: ${message}` },
-      { status: 500 },
+      {
+        documents: {
+          govId: isTigrisObjectKey(storedDocuments?.govId),
+          license: isTigrisObjectKey(storedDocuments?.license),
+          registrationCert: isTigrisObjectKey(
+            storedDocuments?.registrationCert,
+          ),
+        },
+        partnerOnboardingSteps: user.partnerOnboardingSteps,
+      },
+      { status: existingDocuments ? 200 : 201 },
     );
+  } catch (error) {
+    if (!documentsUpdated) {
+      await removeObjectsWithoutFailingRequest(uploadedKeys);
+    }
+
+    return onboardingErrorResponse(error, "Unable to upload partner documents");
   }
 }

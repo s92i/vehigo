@@ -1,5 +1,33 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Project structure
+
+- `src/app`: route entry points and API endpoints. UI route files stay thin and load feature components.
+- `src/components/layout`: application-wide navigation and footer components.
+- `src/features/auth`: authentication UI and current-user session synchronization.
+- `src/features/home`: public landing-page sections.
+- `src/features/admin`: admin dashboard, partner review UI, and shared review types.
+- `src/features/partner`: partner dashboard plus onboarding forms, validation, types, and server guards.
+- `src/models`: Mongoose persistence models.
+- `src/lib`: shared infrastructure such as MongoDB, email, OAuth, and document storage.
+
+## Partner onboarding
+
+Partner registration has three ordered steps: vehicle, verification documents,
+and payout details. Existing values are loaded on the server when a partner
+returns to a step. Replacing a document only uploads the changed file, while a
+changed completed application is moved out of the admin review queue until the
+partner submits the payout step again.
+
+Browser and API validation share the rules in
+`src/features/partner/onboarding/validation.ts`. Page guards and API routes also
+enforce the step order independently of client-side navigation.
+
+For databases created before the partner-bank index change, remove the old
+unique `swiftBic_1` index once during deployment. A SWIFT/BIC identifies a bank
+and must be reusable by multiple partners; `owner_1` is now the unique record
+key instead.
+
 ## Getting Started
 
 First, run the development server:

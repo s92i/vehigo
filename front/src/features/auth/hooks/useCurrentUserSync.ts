@@ -5,7 +5,7 @@ import axios from "axios";
 import { useEffect } from "react";
 import { useAppDispatch } from "@/redux/store";
 
-function useGetMe(enabled: boolean) {
+function useCurrentUserSync(enabled: boolean) {
   const dispatch = useAppDispatch();
 
   useEffect(() => {
@@ -35,4 +35,4 @@ function useGetMe(enabled: boolean) {
   }, [dispatch, enabled]);
 }
 
-export default useGetMe;
+export default useCurrentUserSync;

@@ -1,8 +1,15 @@
 "use client";
 
 import { motion } from "motion/react";
+import type { ReactNode } from "react";
 
-function AnimatedCard({ title, icon, children }: any) {
+type AnimatedCardProps = {
+  children: ReactNode;
+  icon: ReactNode;
+  title: string;
+};
+
+function AnimatedCard({ title, icon, children }: AnimatedCardProps) {
   return (
     <motion.div
       whileHover={{ y: -4 }}

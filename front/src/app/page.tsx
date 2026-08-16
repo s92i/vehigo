@@ -1,25 +1,22 @@
 import { auth } from "@/auth";
-import AdminDashboard from "@/components/AdminDashboard";
-import Footer from "@/components/Footer";
-import Nav from "@/components/Nav";
-import PartnerDashboard from "@/components/PartnerDashboard";
-import PublicHome from "@/components/PublicHome";
-import connectDb from "@/lib/db";
-import User from "@/models/user.model";
+import Footer from "@/components/layout/Footer";
+import Nav from "@/components/layout/Nav";
+import AdminDashboard from "@/features/admin/components/AdminDashboard";
+import PublicHome from "@/features/home/components/PublicHome";
+import PartnerDashboard from "@/features/partner/components/PartnerDashboard";
 
 export default async function Home() {
   const session = await auth();
-  await connectDb();
-  const user = await User.findOne({ email: session?.user?.email });
+  const role = session?.user?.role;
 
   return (
     <div className="w-full min-h-screen bg-white">
-      {user?.role == "partner" ? (
+      {role === "partner" ? (
         <>
           <Nav />
           <PartnerDashboard />
         </>
-      ) : user?.role == "admin" ? (
+      ) : role === "admin" ? (
         <>
           <Nav />
           <AdminDashboard />

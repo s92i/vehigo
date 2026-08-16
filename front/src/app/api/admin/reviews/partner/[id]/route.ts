@@ -1,41 +1,13 @@
 import { auth } from "@/auth";
+import type { PartnerReviewResponse } from "@/features/admin/partner-review/types";
 import connectDb from "@/lib/db";
 import { isTigrisObjectKey } from "@/lib/tigris";
 import PartnerBank from "@/models/partnerBank.model";
 import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
+import { isValidObjectId } from "mongoose";
 import { NextRequest } from "next/server";
-
-export type PartnerReviewResponse = {
-  partner: {
-    email: string;
-    name: string;
-    partnerStatus: "pending" | "approved" | "rejected";
-    rejectionReason: string | null;
-  };
-  vehicle: {
-    model: string;
-    number: string;
-    type: "bike" | "car" | "loading" | "truck" | "auto";
-  } | null;
-  bank: {
-    accountHolder: string;
-    accountNumber: string;
-    swiftBic: string;
-    status: "not_added" | "added" | "verified";
-  } | null;
-  documents: {
-    govId: ReviewDocument | null;
-    license: ReviewDocument | null;
-    registrationCert: ReviewDocument | null;
-  } | null;
-};
-
-export type ReviewDocument = {
-  kind: "image" | "pdf";
-  url: string;
-};
 
 const getDocumentPath = (
   partnerId: string,
@@ -63,6 +35,11 @@ export async function GET(
 
     await connectDb();
     const partnerId = (await context.params).id;
+
+    if (!isValidObjectId(partnerId)) {
+      return Response.json({ message: "Invalid partner id" }, { status: 400 });
+    }
+
     const partner = await User.findById(partnerId)
       .select("name email partnerStatus rejectionReason role")
       .lean();
@@ -125,11 +102,11 @@ export async function GET(
       status: 200,
     });
   } catch (error) {
+    console.error("Unable to load partner review", error);
+
     return Response.json(
-      {
-        message: `partner get error ${error}`,
-      },
-      { status: 400 },
+      { message: "Unable to load partner review" },
+      { status: 500 },
     );
   }
 }

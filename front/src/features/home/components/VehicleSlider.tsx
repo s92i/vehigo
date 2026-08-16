@@ -63,7 +63,10 @@ function VehicleSlider() {
   };
 
   return (
-    <div className="w-full bg-white py-20 px-4 overflow-hidden">
+    <section
+      id="vehicle-categories"
+      className="w-full bg-white py-20 px-4 overflow-hidden"
+    >
       <div className="max-w-7xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -225,7 +228,7 @@ function VehicleSlider() {
           ))}
         </motion.div>
       </div>
-    </div>
+    </section>
   );
 }
 

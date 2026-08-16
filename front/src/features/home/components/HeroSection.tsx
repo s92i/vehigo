@@ -3,12 +3,10 @@
 import { RootState } from "@/redux/store";
 import { Bike, Bus, Car, Truck } from "lucide-react";
 import { motion } from "motion/react";
-import { useRouter } from "next/navigation";
 import { useSelector } from "react-redux";
 
 function HeroSection({ onAuthRequired }: { onAuthRequired: () => void }) {
   const { userData } = useSelector((state: RootState) => state.user);
-  const router = useRouter();
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden">
@@ -50,10 +48,17 @@ function HeroSection({ onAuthRequired }: { onAuthRequired: () => void }) {
           whileTap={{ scale: 0.95 }}
           className="mt-12 px-10 py-4 bg-white text-black rounded-full font-semibold shadow-xl cursor-pointer"
           onClick={() => {
-            !userData ? onAuthRequired() : router.push("/user/book");
+            if (!userData) {
+              onAuthRequired();
+              return;
+            }
+
+            document
+              .getElementById("vehicle-categories")
+              ?.scrollIntoView({ behavior: "smooth" });
           }}
         >
-          Book Now
+          {userData ? "Explore vehicles" : "Book now"}
         </motion.button>
       </div>
     </div>

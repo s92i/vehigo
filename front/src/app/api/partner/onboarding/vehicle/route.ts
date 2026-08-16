@@ -1,118 +1,143 @@
-import { auth } from "@/auth";
-import connectDb from "@/lib/db";
-import User from "@/models/user.model";
+import {
+  onboardingErrorResponse,
+  requireOnboardingUser,
+} from "@/features/partner/onboarding/server/current-user";
+import {
+  isVehicleModelValid,
+  isVehicleNumberValid,
+  isVehicleType,
+  normalizeVehicleNumber,
+} from "@/features/partner/onboarding/validation";
 import Vehicle from "@/models/vehicle.model";
 
-const VEHICLE_REGEX = /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,2}[0-9]{4}$/;
+type VehicleRequestBody = {
+  model?: unknown;
+  number?: unknown;
+  type?: unknown;
+};
+
 export async function POST(req: Request) {
   try {
-    await connectDb();
+    const user = await requireOnboardingUser({
+      allowedRoles: ["user", "partner"],
+    });
 
-    const session = await auth();
-    if (!session || !session.user?.email) {
-      return Response.json({ message: "Unauthorized" }, { status: 400 });
+    let body: VehicleRequestBody;
+
+    try {
+      body = (await req.json()) as VehicleRequestBody;
+    } catch {
+      return Response.json({ message: "Invalid request body" }, { status: 400 });
     }
 
-    const user = await User.findOne({ email: session.user.email });
-    if (!user) {
-      return Response.json({ message: "User not found" }, { status: 400 });
-    }
-
-    const { type, number, model } = await req.json();
     if (
-      typeof type !== "string" ||
-      typeof number !== "string" ||
-      typeof model !== "string" ||
-      !type.trim() ||
-      !number.trim() ||
-      !model.trim()
+      typeof body.type !== "string" ||
+      typeof body.number !== "string" ||
+      typeof body.model !== "string"
     ) {
       return Response.json(
-        { message: "Missing required details" },
+        { message: "Vehicle type, number, and model are required" },
         { status: 400 },
       );
     }
 
-    const vehicleNumber = number.trim().toUpperCase();
-
-    if (!VEHICLE_REGEX.test(vehicleNumber)) {
+    if (!isVehicleType(body.type)) {
       return Response.json(
-        { message: "Invalid vehicle number format" },
+        { message: "Choose a valid vehicle type" },
         { status: 400 },
       );
     }
 
-    const duplicate = await Vehicle.findOne({
+    if (!isVehicleNumberValid(body.number)) {
+      return Response.json(
+        { message: "Enter a valid Indian vehicle registration number" },
+        { status: 400 },
+      );
+    }
+
+    if (!isVehicleModelValid(body.model)) {
+      return Response.json(
+        { message: "Vehicle model must be 2 to 80 characters" },
+        { status: 400 },
+      );
+    }
+
+    const vehicleNumber = normalizeVehicleNumber(body.number);
+    const vehicleModel = body.model.trim();
+    const duplicate = await Vehicle.exists({
       number: vehicleNumber,
       owner: { $ne: user._id },
     });
+
     if (duplicate) {
       return Response.json(
-        { message: "Vehicle already registered" },
-        { status: 400 },
+        { message: "This vehicle is already registered" },
+        { status: 409 },
       );
     }
 
-    let vehicle = await Vehicle.findOne({ owner: user._id });
-    let status = 200;
+    const existingVehicle = await Vehicle.findOne({ owner: user._id });
+    const detailsChanged =
+      !existingVehicle ||
+      existingVehicle.type !== body.type ||
+      existingVehicle.number !== vehicleNumber ||
+      existingVehicle.model !== vehicleModel;
 
-    if (vehicle) {
-      vehicle.type = type;
-      vehicle.number = vehicleNumber;
-      vehicle.model = model.trim();
-      vehicle.status = "pending";
-      vehicle.rejectionReason = undefined;
-      await vehicle.save();
+    if (existingVehicle) {
+      existingVehicle.type = body.type;
+      existingVehicle.number = vehicleNumber;
+      existingVehicle.model = vehicleModel;
+
+      if (detailsChanged) {
+        existingVehicle.status = "pending";
+        existingVehicle.rejectionReason = undefined;
+      }
+
+      await existingVehicle.save();
     } else {
-      vehicle = await Vehicle.create({
+      await Vehicle.create({
         owner: user._id,
-        type,
+        type: body.type,
         number: vehicleNumber,
-        model: model.trim(),
+        model: vehicleModel,
       });
-      status = 201;
-    }
-
-    if (user.partnerOnboardingSteps < 1) {
-      user.partnerOnboardingSteps = 1;
     }
 
     user.role = "partner";
+
+    if (detailsChanged && user.partnerOnboardingSteps > 1) {
+      user.partnerOnboardingSteps = 1;
+      user.partnerStatus = "pending";
+      user.rejectionReason = undefined;
+    } else if (user.partnerOnboardingSteps < 1) {
+      user.partnerOnboardingSteps = 1;
+    }
+
     await user.save();
 
-    return Response.json(vehicle, { status });
-  } catch (error) {
     return Response.json(
-      { message: `vehicle error ${error}` },
-      { status: 500 },
+      {
+        role: "partner" as const,
+        partnerOnboardingSteps: user.partnerOnboardingSteps,
+      },
+      { status: existingVehicle ? 200 : 201 },
     );
+  } catch (error) {
+    return onboardingErrorResponse(error, "Unable to save vehicle details");
   }
 }
 
 export async function GET() {
   try {
-    await connectDb();
+    const user = await requireOnboardingUser({
+      allowedRoles: ["user", "partner"],
+    });
+    const vehicle = await Vehicle.findOne({ owner: user._id })
+      .select("type number model status rejectionReason")
+      .lean();
 
-    const session = await auth();
-    if (!session || !session.user?.email) {
-      return Response.json({ message: "Unauthorized" }, { status: 400 });
-    }
-
-    const user = await User.findOne({ email: session.user.email });
-    if (!user) {
-      return Response.json({ message: "User not found" }, { status: 400 });
-    }
-
-    const vehicle = await Vehicle.findOne({ owner: user._id });
-    if (vehicle) {
-      return Response.json(vehicle, { status: 200 });
-    } else {
-      return Response.json(null, { status: 200 });
-    }
+    return Response.json(vehicle, { status: 200 });
   } catch (error) {
-    return Response.json(
-      { message: `get vehicle error ${error}` },
-      { status: 500 },
-    );
+    return onboardingErrorResponse(error, "Unable to load vehicle details");
   }
 }

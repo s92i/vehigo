@@ -37,6 +37,14 @@ export async function proxy(req: NextRequest) {
 
   if (pathname.startsWith("/partner")) {
     if (pathname.startsWith("/partner/onboarding")) {
+      const isVehicleStep = pathname === "/partner/onboarding/vehicle";
+      const canAccessOnboarding =
+        role === "partner" || (isVehicleStep && role === "user");
+
+      if (!canAccessOnboarding) {
+        return NextResponse.redirect(new URL("/", req.url));
+      }
+
       return NextResponse.next();
     }
     if (role !== "partner") {

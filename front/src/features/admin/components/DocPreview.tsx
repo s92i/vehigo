@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReviewDocument } from "@/app/api/admin/reviews/partner/[id]/route";
+import type { ReviewDocument } from "@/features/admin/partner-review/types";
 import { ExternalLink, FileText, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -33,6 +33,9 @@ function DocumentContent({
   }
 
   return (
+    // The source is an authenticated, no-store stream, so a direct image is
+    // required instead of Next's unauthenticated optimization endpoint.
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       alt={`${label} document`}
       className="h-full w-full object-contain"

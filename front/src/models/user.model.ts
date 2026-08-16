@@ -25,6 +25,8 @@ const userSchema = new Schema<IUser>(
     email: {
       type: String,
       required: true,
+      lowercase: true,
+      trim: true,
       unique: true,
     },
     password: {
@@ -47,6 +49,8 @@ const userSchema = new Schema<IUser>(
     },
     mobileNumber: {
       type: String,
+      match: /^\+[1-9]\d{7,14}$/,
+      trim: true,
     },
     partnerStatus: {
       type: String,

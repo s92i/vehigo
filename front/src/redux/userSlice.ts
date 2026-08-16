@@ -25,12 +25,15 @@ export const userSlice = createSlice({
     setUserData: (state, action: PayloadAction<UserProfile | null>) => {
       state.userData = action.payload;
     },
-    advancePartnerOnboarding: (state, action: PayloadAction<number>) => {
+    setPartnerOnboardingStep: (state, action: PayloadAction<number>) => {
       if (state.userData) {
-        state.userData.partnerOnboardingSteps = Math.max(
-          state.userData.partnerOnboardingSteps,
-          action.payload,
-        );
+        state.userData.partnerOnboardingSteps = action.payload;
+      }
+    },
+    startPartnerOnboarding: (state, action: PayloadAction<number>) => {
+      if (state.userData) {
+        state.userData.role = "partner";
+        state.userData.partnerOnboardingSteps = action.payload;
       }
     },
     setPartnerReviewState: (
@@ -49,9 +52,10 @@ export const userSlice = createSlice({
 });
 
 export const {
-  advancePartnerOnboarding,
+  setPartnerOnboardingStep,
   setPartnerReviewState,
   setUserData,
+  startPartnerOnboarding,
 } = userSlice.actions;
 
 export default userSlice.reducer;

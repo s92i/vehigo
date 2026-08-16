@@ -24,6 +24,7 @@ const vehicleSchema = new mongoose.Schema<IVehicle>(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
+      unique: true,
     },
     type: {
       type: String,
@@ -33,11 +34,16 @@ const vehicleSchema = new mongoose.Schema<IVehicle>(
     number: {
       type: String,
       required: true,
+      trim: true,
+      uppercase: true,
       unique: true,
     },
     model: {
       type: String,
       required: true,
+      maxlength: 80,
+      minlength: 2,
+      trim: true,
     },
     imageUrl: String,
     baseFare: Number,
