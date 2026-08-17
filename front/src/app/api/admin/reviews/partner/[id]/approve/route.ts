@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import { isTigrisObjectKey } from "@/lib/tigris";
+import { createVideoKycRoomId } from "@/lib/zego";
 import PartnerBank from "@/models/partnerBank.model";
 import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
@@ -29,7 +30,9 @@ export async function POST(
 
     const [application, vehicle, documents, bank] = await Promise.all([
       User.findOne({ _id: partnerId, role: "partner" })
-        .select("partnerOnboardingSteps")
+        .select(
+          "partnerOnboardingSteps partnerStatus videoKycStatus videoKycRoomId",
+        )
         .lean(),
       Vehicle.findOne({ owner: partnerId }).select("_id").lean(),
       PartnerDocs.findOne({ owner: partnerId })
@@ -57,6 +60,14 @@ export async function POST(
       );
     }
 
+    const videoKycStatus = ["pending", "in_progress", "approved"].includes(
+      application.videoKycStatus,
+    )
+      ? application.videoKycStatus
+      : "pending";
+    const videoKycRoomId =
+      application.videoKycRoomId || createVideoKycRoomId(partnerId);
+
     const partner = await User.findOneAndUpdate(
       {
         _id: partnerId,
@@ -65,13 +76,19 @@ export async function POST(
         partnerStatus: { $in: ["pending", "approved"] },
       },
       {
-        $set: { partnerStatus: "approved" },
+        $set: {
+          partnerStatus: "approved",
+          videoKycRoomId,
+          videoKycStatus,
+        },
         $max: { partnerOnboardingSteps: 4 },
-        $unset: { rejectionReason: 1 },
+        $unset: { rejectionReason: 1, videoKycRejectionReason: 1 },
       },
       { new: true },
     )
-      .select("partnerOnboardingSteps partnerStatus")
+      .select(
+        "partnerOnboardingSteps partnerStatus videoKycStatus videoKycRoomId",
+      )
       .lean();
 
     if (!partner) {
@@ -119,6 +136,7 @@ export async function POST(
         partnerOnboardingSteps: partner.partnerOnboardingSteps,
         partnerStatus: "approved" as const,
         rejectionReason: null,
+        videoKycStatus: partner.videoKycStatus,
       },
       { status: 200 },
     );

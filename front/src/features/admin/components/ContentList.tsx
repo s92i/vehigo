@@ -9,6 +9,7 @@ export type ContentListItem = {
   name: string;
   email: string;
   vehicleType?: string;
+  videoKycStatus?: "pending" | "in_progress";
 };
 
 type ContentListProps = {
@@ -19,7 +20,7 @@ type ContentListProps = {
 function ContentList({ data, type }: ContentListProps) {
   const router = useRouter();
 
-  if (data.length == 0) {
+  if (data.length === 0) {
     return (
       <motion.div
         initial={{ opacity: 0 }}
@@ -39,9 +40,9 @@ function ContentList({ data, type }: ContentListProps) {
     <div className="space-y-3">
       <div className="flex items-center justify-between px-1 mb-1">
         <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-          {type == "partner"
+          {type === "partner"
             ? "Partner Reviews Queue"
-            : type == "kyc"
+            : type === "kyc"
               ? "Pending Video KYC Queue"
               : "Vehicle Reviews Queue"}
         </p>
@@ -70,6 +71,13 @@ function ContentList({ data, type }: ContentListProps) {
                   {name}
                 </p>
                 <p className="truncate text-xs text-gray-500">{email}</p>
+                {type === "kyc" && item.videoKycStatus && (
+                  <p className="mt-1 text-[10px] font-bold uppercase tracking-wide text-amber-600">
+                    {item.videoKycStatus === "in_progress"
+                      ? "Call started"
+                      : "Waiting to start"}
+                  </p>
+                )}
               </div>
             </div>
             <div className="shrink-0">
@@ -82,10 +90,22 @@ function ContentList({ data, type }: ContentListProps) {
                     return;
                   }
 
+                  if (type === "kyc") {
+                    router.push(
+                      `/video-kyc?partnerId=${encodeURIComponent(item._id)}`,
+                    );
+                    return;
+                  }
+
                   router.push(`/admin/reviews/vehicle/${item._id}`);
                 }}
               >
-                Reviews <ArrowRight size={15} />
+                {type === "kyc"
+                  ? item.videoKycStatus === "in_progress"
+                    ? "Resume call"
+                    : "Start call"
+                  : "Review"}{" "}
+                <ArrowRight size={15} />
               </motion.button>
             </div>
           </motion.div>

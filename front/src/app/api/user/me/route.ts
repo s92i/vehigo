@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { getEffectiveVideoKycStatus } from "@/features/video-kyc/server/status";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 
@@ -23,7 +24,7 @@ export async function GET() {
       email: session.user.email.trim().toLowerCase(),
     })
       .select(
-        "_id name email role partnerOnboardingSteps partnerStatus rejectionReason",
+        "_id name email role partnerOnboardingSteps partnerStatus rejectionReason videoKycStatus videoKycRejectionReason",
       )
       .lean();
 
@@ -46,6 +47,8 @@ export async function GET() {
       partnerOnboardingSteps: user.partnerOnboardingSteps ?? 0,
       partnerStatus: user.partnerStatus ?? "pending",
       rejectionReason: user.rejectionReason ?? null,
+      videoKycStatus: getEffectiveVideoKycStatus(user),
+      videoKycRejectionReason: user.videoKycRejectionReason ?? null,
     });
   } catch (error) {
     console.error("Get current user error:", error);

@@ -1,5 +1,12 @@
 import { Document, Model, model, models, Schema } from "mongoose";
 
+export type VideoKycStatus =
+  | "not_required"
+  | "pending"
+  | "in_progress"
+  | "approved"
+  | "rejected";
+
 export interface IUser extends Document {
   name: string;
   email: string;
@@ -10,6 +17,9 @@ export interface IUser extends Document {
   otpExpiresAt?: Date;
   partnerOnboardingSteps: number;
   mobileNumber?: string;
+  videoKycStatus: VideoKycStatus;
+  videoKycRoomId?: string;
+  videoKycRejectionReason?: string;
   partnerStatus: "pending" | "approved" | "rejected";
   rejectionReason?: string;
   createdAt: Date;
@@ -58,6 +68,20 @@ const userSchema = new Schema<IUser>(
       default: "pending",
     },
     rejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+    },
+    videoKycStatus: {
+      type: String,
+      enum: ["not_required", "pending", "in_progress", "approved", "rejected"],
+      default: "not_required",
+    },
+    videoKycRoomId: {
+      type: String,
+      trim: true,
+    },
+    videoKycRejectionReason: {
       type: String,
       trim: true,
       maxlength: 500,

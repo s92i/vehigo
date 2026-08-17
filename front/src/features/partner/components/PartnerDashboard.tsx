@@ -90,6 +90,14 @@ export default function PartnerDashboard() {
   const reviewReached = userData.partnerOnboardingSteps >= 3;
   const reviewApproved = userData.partnerStatus === "approved";
   const reviewRejected = userData.partnerStatus === "rejected";
+  const videoKycPending = userData.videoKycStatus === "pending";
+  const videoKycInProgress = userData.videoKycStatus === "in_progress";
+  const videoKycApproved = userData.videoKycStatus === "approved";
+  const videoKycRejected = userData.videoKycStatus === "rejected";
+  const videoKycReady = videoKycPending || videoKycInProgress;
+  const currentStepNeedsAttention =
+    (progress.currentStep?.id === 4 && reviewRejected) ||
+    (progress.currentStep?.id === 5 && videoKycRejected);
 
   const currentStageNote = progress.isLive
     ? "Your onboarding is complete and your vehicle is live."
@@ -98,7 +106,14 @@ export default function PartnerDashboard() {
         ? "Update the requested details and resubmit your application."
         : "No action is needed while our team reviews your application."
       : progress.currentStep?.id === 5
-        ? "We’ll notify you when your Video KYC session is ready to schedule."
+        ? videoKycRejected
+          ? userData.videoKycRejectionReason ??
+            "Review the feedback and request another verification call."
+          : videoKycInProgress
+            ? "Your verification room is active. Rejoin if the call was interrupted."
+            : "Your secure Video KYC room is ready. Join when an admin is available."
+        : videoKycApproved
+          ? "Video KYC is complete. The next onboarding stage will unlock soon."
         : "This stage will unlock after the previous milestone is completed.";
 
   return (
@@ -182,7 +197,13 @@ export default function PartnerDashboard() {
                           ? "Changes requested"
                           : step.id === 4
                             ? "In review"
-                            : "Current"
+                            : step.id === 5 && videoKycRejected
+                              ? "Retry required"
+                              : step.id === 5 && videoKycInProgress
+                                ? "In progress"
+                                : step.id === 5 && videoKycPending
+                                  ? "Ready"
+                                  : "Current"
                         : "Locked";
 
                   return (
@@ -211,7 +232,7 @@ export default function PartnerDashboard() {
                             step.state === "completed"
                               ? "text-emerald-600"
                               : step.state === "current"
-                                ? reviewRejected && step.id === 4
+                                ? currentStepNeedsAttention
                                   ? "text-red-600"
                                   : "text-amber-600"
                                 : "text-slate-400"
@@ -239,7 +260,13 @@ export default function PartnerDashboard() {
                       ? "Changes requested"
                       : step.id === 4
                         ? "In review"
-                        : "Current stage"
+                        : step.id === 5 && videoKycRejected
+                          ? "Retry required"
+                          : step.id === 5 && videoKycInProgress
+                            ? "In progress"
+                            : step.id === 5 && videoKycPending
+                              ? "Ready"
+                              : "Current stage"
                     : "Locked";
 
                 return (
@@ -266,7 +293,7 @@ export default function PartnerDashboard() {
                               step.state === "completed"
                                 ? "text-emerald-600"
                                 : step.state === "current"
-                                  ? reviewRejected && step.id === 4
+                                  ? currentStepNeedsAttention
                                     ? "text-red-600"
                                     : "text-amber-600"
                                   : "text-slate-400"
@@ -294,6 +321,10 @@ export default function PartnerDashboard() {
           className={`rounded-3xl border p-6 shadow-sm ${
             progress.isLive
               ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+              : videoKycRejected
+                ? "border-red-200 bg-red-50 text-red-950"
+                : videoKycReady
+                  ? "border-amber-200 bg-amber-50 text-amber-950"
               : reviewReached
                 ? reviewApproved
                   ? "border-emerald-200 bg-emerald-50 text-emerald-950"
@@ -305,9 +336,9 @@ export default function PartnerDashboard() {
           aria-live="polite"
         >
           <div className="flex items-start gap-3">
-            {progress.isLive || reviewApproved ? (
+            {progress.isLive || videoKycApproved ? (
               <BadgeCheck className="mt-0.5 shrink-0" size={22} />
-            ) : reviewRejected ? (
+            ) : reviewRejected || videoKycRejected ? (
               <TriangleAlert className="mt-0.5 shrink-0" size={22} />
             ) : (
               <Clock3 className="mt-0.5 shrink-0" size={22} />
@@ -316,10 +347,18 @@ export default function PartnerDashboard() {
               <h2 className="font-semibold">
                 {progress.isLive
                   ? "Your partner account is live"
-                  : reviewApproved
-                    ? "Initial review approved"
-                    : reviewRejected
+                  : videoKycRejected
+                    ? "Video KYC needs another attempt"
+                    : videoKycInProgress
+                      ? "Video KYC call in progress"
+                      : videoKycPending
+                        ? "Your Video KYC room is ready"
+                        : videoKycApproved
+                          ? "Video KYC approved"
+                          : reviewRejected
                       ? "Your application needs changes"
+                      : reviewApproved
+                        ? "Initial review approved"
                       : reviewReached
                         ? "Your application is under review"
                         : `${progress.currentStep?.title} is your current step`}
@@ -338,6 +377,23 @@ export default function PartnerDashboard() {
                   <ChevronRight size={16} />
                 </Link>
               )}
+              {!reviewRejected &&
+                progress.currentStep?.id === 5 &&
+                (videoKycReady || videoKycRejected) && (
+                  <Link
+                    href="/video-kyc"
+                    className={`mt-4 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-white ${
+                      videoKycRejected ? "bg-red-950" : "bg-amber-950"
+                    }`}
+                  >
+                    {videoKycRejected
+                      ? "Review KYC feedback"
+                      : videoKycInProgress
+                        ? "Rejoin verification"
+                        : "Join verification"}
+                    <ChevronRight size={16} />
+                  </Link>
+                )}
             </div>
           </div>
         </section>

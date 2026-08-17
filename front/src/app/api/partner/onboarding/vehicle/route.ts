@@ -109,6 +109,9 @@ export async function POST(req: Request) {
       user.partnerOnboardingSteps = 1;
       user.partnerStatus = "pending";
       user.rejectionReason = undefined;
+      user.videoKycStatus = "not_required";
+      user.videoKycRoomId = undefined;
+      user.videoKycRejectionReason = undefined;
     } else if (user.partnerOnboardingSteps < 1) {
       user.partnerOnboardingSteps = 1;
     }

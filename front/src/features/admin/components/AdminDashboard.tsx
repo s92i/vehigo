@@ -32,25 +32,34 @@ type DashboardResponse = {
   pendingPartnerReviews: ContentListItem[];
 };
 
+type VideoKycListItem = ContentListItem & {
+  videoKycStatus: "pending" | "in_progress";
+};
+
 function AdminDashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>("partner");
   const [partnerReviews, setPartnerReviews] = useState<ContentListItem[]>([]);
+  const [pendingKyc, setPendingKyc] = useState<VideoKycListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const pendingKyc: ContentListItem[] = [];
   const vehicleReviews: ContentListItem[] = [];
 
   useEffect(() => {
     const controller = new AbortController();
 
-    axios
-      .get<DashboardResponse>("/api/admin/dashboard", {
+    Promise.all([
+      axios.get<DashboardResponse>("/api/admin/dashboard", {
         signal: controller.signal,
-      })
-      .then(({ data }) => {
-        setStats(data.stats);
-        setPartnerReviews(data.pendingPartnerReviews);
+      }),
+      axios.get<VideoKycListItem[]>("/api/admin/video-kyc/pending", {
+        signal: controller.signal,
+      }),
+    ])
+      .then(([dashboardResponse, videoKycResponse]) => {
+        setStats(dashboardResponse.data.stats);
+        setPartnerReviews(dashboardResponse.data.pendingPartnerReviews);
+        setPendingKyc(videoKycResponse.data);
       })
       .catch((requestError: unknown) => {
         if (!axios.isCancel(requestError)) {
@@ -116,7 +125,7 @@ function AdminDashboard() {
         </div>
         <div className="bg-white rounded-2xl p-2 shadow-lg border border-gray-100 flex flex-wrap gap-2">
           <TabButton
-            active={activeTab == "partner"}
+            active={activeTab === "partner"}
             count={partnerReviews.length}
             icon={<Users size={15} />}
             onClick={() => setActiveTab("partner")}
@@ -124,16 +133,16 @@ function AdminDashboard() {
             Pending Partner Reviews
           </TabButton>
           <TabButton
-            active={activeTab == "kyc"}
-            count={pendingKyc?.length ?? 0}
+            active={activeTab === "kyc"}
+            count={pendingKyc.length}
             icon={<Video size={15} />}
             onClick={() => setActiveTab("kyc")}
           >
             Pending Video KYC
           </TabButton>
           <TabButton
-            active={activeTab == "vehicle"}
-            count={vehicleReviews?.length ?? 0}
+            active={activeTab === "vehicle"}
+            count={vehicleReviews.length}
             icon={<Car size={15} />}
             onClick={() => setActiveTab("vehicle")}
           >
@@ -166,13 +175,13 @@ function AdminDashboard() {
               </div>
             ) : (
               <>
-                {activeTab == "partner" && (
+                {activeTab === "partner" && (
                   <ContentList data={partnerReviews} type="partner" />
                 )}
-                {activeTab == "kyc" && (
+                {activeTab === "kyc" && (
                   <ContentList data={pendingKyc} type="kyc" />
                 )}
-                {activeTab == "vehicle" && (
+                {activeTab === "vehicle" && (
                   <ContentList data={vehicleReviews} type="vehicle" />
                 )}
               </>

@@ -35,6 +35,7 @@ export const PARTNER_STEPS: PartnerStep[] = [
     id: 5,
     title: "Video KYC",
     description: "Complete a scheduled identity call",
+    route: "/video-kyc",
   },
   {
     id: 6,

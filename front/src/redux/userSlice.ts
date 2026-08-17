@@ -8,6 +8,13 @@ export interface UserProfile {
   partnerOnboardingSteps: number;
   partnerStatus: "pending" | "approved" | "rejected";
   rejectionReason: string | null;
+  videoKycStatus:
+    | "not_required"
+    | "pending"
+    | "in_progress"
+    | "approved"
+    | "rejected";
+  videoKycRejectionReason: string | null;
 }
 
 interface UserState {

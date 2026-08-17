@@ -96,6 +96,9 @@ export async function POST(req: NextRequest) {
     user.partnerOnboardingSteps = 3;
     user.partnerStatus = "pending";
     user.rejectionReason = undefined;
+    user.videoKycStatus = "not_required";
+    user.videoKycRoomId = undefined;
+    user.videoKycRejectionReason = undefined;
     await user.save();
 
     return Response.json(
