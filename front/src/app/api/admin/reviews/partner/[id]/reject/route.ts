@@ -61,6 +61,7 @@ export async function POST(
       },
       {
         $set: {
+          partnerOnboardingSteps: 3,
           partnerStatus: "rejected",
           rejectionReason: reason,
         },

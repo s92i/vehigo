@@ -66,11 +66,12 @@ export async function POST(
       },
       {
         $set: { partnerStatus: "approved" },
+        $max: { partnerOnboardingSteps: 4 },
         $unset: { rejectionReason: 1 },
       },
       { new: true },
     )
-      .select("partnerStatus")
+      .select("partnerOnboardingSteps partnerStatus")
       .lean();
 
     if (!partner) {
@@ -115,6 +116,7 @@ export async function POST(
     return Response.json(
       {
         message: "Partner approved successfully",
+        partnerOnboardingSteps: partner.partnerOnboardingSteps,
         partnerStatus: "approved" as const,
         rejectionReason: null,
       },

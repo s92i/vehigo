@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  getPartnerProgress,
+  type PartnerStepState,
+} from "@/features/partner/partner-progress";
 import { useAppSelector } from "@/redux/store";
 import {
   BadgeCheck,
@@ -12,19 +16,58 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
-type Step = {
+function StepMarker({
+  id,
+  state,
+}: {
   id: number;
-  route?: string;
-  title: string;
-};
+  state: PartnerStepState;
+}) {
+  return (
+    <span
+      className={`relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold transition sm:h-14 sm:w-14 ${
+        state === "completed"
+          ? "border-black bg-black text-white shadow-[0_8px_24px_rgba(15,23,42,0.2)]"
+          : state === "current"
+            ? "border-black bg-white text-black ring-4 ring-black/10"
+            : "border-slate-200 bg-white text-slate-400"
+      }`}
+      aria-hidden="true"
+    >
+      {state === "completed" ? (
+        <Check size={19} strokeWidth={2.6} />
+      ) : state === "locked" ? (
+        <Lock size={17} />
+      ) : (
+        id
+      )}
+    </span>
+  );
+}
 
-const STEPS: Step[] = [
-  { id: 1, title: "Vehicle", route: "/partner/onboarding/vehicle" },
-  { id: 2, title: "Documents", route: "/partner/onboarding/documents" },
-  { id: 3, title: "Payout", route: "/partner/onboarding/bank" },
-  { id: 4, title: "Review" },
-];
+function StepLink({
+  children,
+  className,
+  route,
+  state,
+}: {
+  children: ReactNode;
+  className: string;
+  route?: string;
+  state: PartnerStepState;
+}) {
+  if (route && state !== "locked") {
+    return (
+      <Link href={route} className={className}>
+        {children}
+      </Link>
+    );
+  }
+
+  return <div className={className}>{children}</div>;
+}
 
 export default function PartnerDashboard() {
   const userData = useAppSelector((state) => state.user.userData);
@@ -40,169 +83,263 @@ export default function PartnerDashboard() {
     );
   }
 
-  const completedFormSteps = Math.min(3, userData.partnerOnboardingSteps);
-  const reviewReached = completedFormSteps === 3;
-  const applicationApproved = userData.partnerStatus === "approved";
-  const progressPercentage = applicationApproved
-    ? 100
-    : (completedFormSteps / (STEPS.length - 1)) * 100;
+  const progress = getPartnerProgress({
+    completedSteps: userData.partnerOnboardingSteps,
+    reviewStatus: userData.partnerStatus,
+  });
+  const reviewReached = userData.partnerOnboardingSteps >= 3;
+  const reviewApproved = userData.partnerStatus === "approved";
+  const reviewRejected = userData.partnerStatus === "rejected";
+
+  const currentStageNote = progress.isLive
+    ? "Your onboarding is complete and your vehicle is live."
+    : progress.currentStep?.id === 4
+      ? reviewRejected
+        ? "Update the requested details and resubmit your application."
+        : "No action is needed while our team reviews your application."
+      : progress.currentStep?.id === 5
+        ? "We’ll notify you when your Video KYC session is ready to schedule."
+        : "This stage will unlock after the previous milestone is completed.";
 
   return (
     <main className="min-h-screen bg-slate-100 px-4 pb-20 pt-28">
-      <div className="mx-auto max-w-6xl space-y-8">
-        <header>
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
-            Partner centre
-          </p>
-          <h1 className="mt-2 text-4xl font-bold">Your application</h1>
-          <p className="mt-3 text-slate-600">
-            Complete the three setup steps, then follow your review here.
-          </p>
+      <div className="mx-auto max-w-7xl space-y-8">
+        <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
+              Partner centre
+            </p>
+            <h1 className="mt-2 text-3xl font-bold sm:text-4xl">
+              Partner onboarding
+            </h1>
+            <p className="mt-3 max-w-2xl text-slate-600">
+              Follow every milestone from vehicle registration to going live.
+              Completed setup steps remain available if you need to update them.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm lg:min-w-72">
+            <div className="flex items-center justify-between gap-4 text-sm">
+              <span className="font-semibold text-slate-700">Overall progress</span>
+              <span className="font-bold text-black">
+                {progress.completionPercentage}%
+              </span>
+            </div>
+            <div
+              className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200"
+              role="progressbar"
+              aria-label="Partner onboarding completion"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress.completionPercentage}
+            >
+              <motion.div
+                initial={false}
+                animate={{ width: `${progress.completionPercentage}%` }}
+                transition={{ duration: 0.55, ease: "easeOut" }}
+                className="h-full rounded-full bg-black"
+              />
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              {progress.completedSteps} of {progress.totalSteps} stages complete
+            </p>
+          </div>
         </header>
 
-        {reviewReached && (
-          <section
-            className={`rounded-3xl border p-6 shadow-sm ${
-              applicationApproved
-                ? "border-emerald-200 bg-emerald-50 text-emerald-950"
-                : userData.partnerStatus === "rejected"
-                  ? "border-red-200 bg-red-50 text-red-950"
-                  : "border-amber-200 bg-amber-50 text-amber-950"
-            }`}
-            aria-live="polite"
-          >
-            <div className="flex items-start gap-3">
-              {applicationApproved ? (
-                <BadgeCheck className="mt-0.5 shrink-0" size={22} />
-              ) : userData.partnerStatus === "rejected" ? (
-                <TriangleAlert className="mt-0.5 shrink-0" size={22} />
-              ) : (
-                <Clock3 className="mt-0.5 shrink-0" size={22} />
-              )}
-              <div className="flex-1">
-                <h2 className="font-semibold">
-                  {applicationApproved
-                    ? "Your partner account is approved"
-                    : userData.partnerStatus === "rejected"
-                      ? "Your application needs changes"
-                      : "Your application is under review"}
-                </h2>
-                <p className="mt-1 text-sm opacity-75">
-                  {applicationApproved
-                    ? "Verification is complete. Your partner account is ready."
-                    : userData.partnerStatus === "rejected"
-                      ? userData.rejectionReason ??
-                        "Review the application and submit your changes."
-                      : "We’ll update this page after an administrator completes the review."}
-                </p>
-                {userData.partnerStatus === "rejected" && (
-                  <Link
-                    href="/partner/onboarding/vehicle"
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-red-950 px-4 py-2 text-sm font-semibold text-white"
-                  >
-                    Update application
-                    <ChevronRight size={16} />
-                  </Link>
-                )}
-              </div>
+        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xl sm:p-7">
+          <div className="mb-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-lg font-bold">Your onboarding flow</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Completed steps can be reopened; future steps unlock in order.
+              </p>
             </div>
-          </section>
-        )}
+            <span className="mt-3 inline-flex w-fit rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 sm:mt-0">
+              {progress.isLive
+                ? "All stages complete"
+                : `Current: ${progress.currentStep?.title}`}
+            </span>
+          </div>
 
-        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
-          <div className="relative hidden sm:block">
-            <div className="absolute left-0 right-0 top-7 h-1 rounded-full bg-slate-200" />
-            <motion.div
-              animate={{ width: `${progressPercentage}%` }}
-              transition={{ duration: 0.5 }}
-              className="absolute left-0 top-7 h-1 rounded-full bg-black"
-            />
-            <ol className="relative flex justify-between">
-              {STEPS.map((step) => {
-                const completed =
-                  step.id <= completedFormSteps ||
-                  (step.id === 4 && applicationApproved);
-                const active =
-                  !completed &&
-                  ((step.id === completedFormSteps + 1 && step.id < 4) ||
-                    (step.id === 4 && reviewReached));
-                const locked = !completed && !active;
-                const content = (
-                  <>
-                    <span
-                      className={`flex h-14 w-14 items-center justify-center rounded-full border-2 transition ${
-                        completed
-                          ? "border-black bg-black text-white"
-                          : active
-                            ? "border-black bg-white text-black"
-                            : "border-slate-300 bg-white text-slate-400"
-                      }`}
-                    >
-                      {completed ? <Check size={20} /> : locked ? <Lock size={19} /> : step.id}
-                    </span>
-                    <span className="mt-3 text-sm font-semibold">{step.title}</span>
-                  </>
-                );
+          <div className="overflow-x-auto pb-3 max-sm:hidden">
+            <div className="relative min-w-[1000px] px-2 pt-1">
+              <div className="absolute left-9 right-9 top-8 h-1 overflow-hidden rounded-full bg-slate-200">
+                <motion.div
+                  initial={false}
+                  animate={{ width: `${progress.connectorPercentage}%` }}
+                  transition={{ duration: 0.6, ease: "easeOut" }}
+                  className="h-full rounded-full bg-black"
+                />
+              </div>
+
+              <ol className="relative grid grid-cols-8" aria-label="Partner onboarding stages">
+                {progress.steps.map((step) => {
+                  const stateLabel =
+                    step.state === "completed"
+                      ? "Complete"
+                      : step.state === "current"
+                        ? step.id === 4 && reviewRejected
+                          ? "Changes requested"
+                          : step.id === 4
+                            ? "In review"
+                            : "Current"
+                        : "Locked";
+
+                  return (
+                    <li key={step.id} className="px-1 text-center">
+                      <StepLink
+                        route={step.route}
+                        state={step.state}
+                        className={`group flex flex-col items-center rounded-2xl px-1 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black ${
+                          step.route && step.state !== "locked"
+                            ? "cursor-pointer"
+                            : "cursor-default"
+                        }`}
+                      >
+                        <StepMarker id={step.id} state={step.state} />
+                        <span
+                          className={`mt-3 text-xs font-bold sm:text-sm ${
+                            step.state === "locked"
+                              ? "text-slate-400"
+                              : "text-slate-900"
+                          }`}
+                        >
+                          {step.title}
+                        </span>
+                        <span
+                          className={`mt-1 text-[10px] font-semibold uppercase tracking-wide ${
+                            step.state === "completed"
+                              ? "text-emerald-600"
+                              : step.state === "current"
+                                ? reviewRejected && step.id === 4
+                                  ? "text-red-600"
+                                  : "text-amber-600"
+                                : "text-slate-400"
+                          }`}
+                        >
+                          {stateLabel}
+                        </span>
+                      </StepLink>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </div>
+
+          <div className="relative sm:hidden">
+            <div className="absolute bottom-5 left-[21px] top-5 w-0.5 bg-slate-200" />
+            <ol className="space-y-3" aria-label="Partner onboarding stages">
+              {progress.steps.map((step) => {
+              const stateLabel =
+                step.state === "completed"
+                  ? "Complete"
+                  : step.state === "current"
+                    ? step.id === 4 && reviewRejected
+                      ? "Changes requested"
+                      : step.id === 4
+                        ? "In review"
+                        : "Current stage"
+                    : "Locked";
 
                 return (
-                  <li key={step.id} className="z-10 flex min-w-24 justify-center">
-                    {step.route && !locked ? (
-                      <Link
-                        href={step.route}
-                        className="flex flex-col items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
-                      >
-                        {content}
-                      </Link>
-                    ) : (
-                      <div className="flex flex-col items-center">{content}</div>
-                    )}
+                  <li key={step.id} className="relative">
+                    <StepLink
+                      route={step.route}
+                      state={step.state}
+                      className={`flex items-center gap-3 rounded-2xl border p-3 transition ${
+                        step.state === "current"
+                          ? "border-black bg-slate-50 shadow-sm"
+                          : "border-slate-200 bg-white"
+                      } ${step.route && step.state !== "locked" ? "active:scale-[0.99]" : ""}`}
+                    >
+                      <StepMarker id={step.id} state={step.state} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span
+                            className={`text-sm font-bold ${step.state === "locked" ? "text-slate-400" : "text-slate-900"}`}
+                          >
+                            {step.title}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold uppercase tracking-wide ${
+                              step.state === "completed"
+                                ? "text-emerald-600"
+                                : step.state === "current"
+                                  ? reviewRejected && step.id === 4
+                                    ? "text-red-600"
+                                    : "text-amber-600"
+                                  : "text-slate-400"
+                            }`}
+                          >
+                            {stateLabel}
+                          </span>
+                        </span>
+                        <span className="mt-1 block text-xs leading-5 text-slate-500">
+                          {step.description}
+                        </span>
+                      </span>
+                      {step.route && step.state !== "locked" && (
+                        <ChevronRight size={17} className="shrink-0 text-slate-400" />
+                      )}
+                    </StepLink>
                   </li>
                 );
               })}
             </ol>
           </div>
+        </section>
 
-          <ol className="space-y-3 sm:hidden">
-            {STEPS.map((step) => {
-              const completed =
-                step.id <= completedFormSteps ||
-                (step.id === 4 && applicationApproved);
-              const active =
-                !completed &&
-                ((step.id === completedFormSteps + 1 && step.id < 4) ||
-                  (step.id === 4 && reviewReached));
-              const locked = !completed && !active;
-              const row = (
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-full ${
-                      completed
-                        ? "bg-black text-white"
-                        : active
-                          ? "border-2 border-black"
-                          : "bg-slate-100 text-slate-400"
-                    }`}
-                  >
-                    {completed ? <Check size={17} /> : locked ? <Lock size={16} /> : step.id}
-                  </span>
-                  <span className="flex-1 text-sm font-semibold">{step.title}</span>
-                  {step.route && !locked && <ChevronRight size={17} />}
-                </div>
-              );
-
-              return (
-                <li key={step.id}>
-                  {step.route && !locked ? (
-                    <Link href={step.route} className="block rounded-2xl border border-slate-200 p-3">
-                      {row}
-                    </Link>
-                  ) : (
-                    <div className="rounded-2xl border border-slate-200 p-3">{row}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+        <section
+          className={`rounded-3xl border p-6 shadow-sm ${
+            progress.isLive
+              ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+              : reviewReached
+                ? reviewApproved
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+                  : reviewRejected
+                    ? "border-red-200 bg-red-50 text-red-950"
+                    : "border-amber-200 bg-amber-50 text-amber-950"
+                : "border-slate-200 bg-white text-slate-950"
+          }`}
+          aria-live="polite"
+        >
+          <div className="flex items-start gap-3">
+            {progress.isLive || reviewApproved ? (
+              <BadgeCheck className="mt-0.5 shrink-0" size={22} />
+            ) : reviewRejected ? (
+              <TriangleAlert className="mt-0.5 shrink-0" size={22} />
+            ) : (
+              <Clock3 className="mt-0.5 shrink-0" size={22} />
+            )}
+            <div className="flex-1">
+              <h2 className="font-semibold">
+                {progress.isLive
+                  ? "Your partner account is live"
+                  : reviewApproved
+                    ? "Initial review approved"
+                    : reviewRejected
+                      ? "Your application needs changes"
+                      : reviewReached
+                        ? "Your application is under review"
+                        : `${progress.currentStep?.title} is your current step`}
+              </h2>
+              <p className="mt-1 text-sm leading-6 opacity-75">
+                {reviewRejected
+                  ? userData.rejectionReason ?? currentStageNote
+                  : currentStageNote}
+              </p>
+              {reviewRejected && (
+                <Link
+                  href="/partner/onboarding/vehicle"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-red-950 px-4 py-2 text-sm font-semibold text-white"
+                >
+                  Update application
+                  <ChevronRight size={16} />
+                </Link>
+              )}
+            </div>
+          </div>
         </section>
       </div>
     </main>
