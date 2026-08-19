@@ -120,8 +120,12 @@ export async function POST(
       Vehicle.updateMany(
         { owner: partnerId },
         {
-          $set: { status: "approved", isActive: true },
-          $unset: { rejectionReason: 1 },
+          $set: { status: "pending", isActive: false },
+          $unset: {
+            rejectionReason: 1,
+            reviewSubmittedAt: 1,
+            reviewedAt: 1,
+          },
         },
       ),
       PartnerBank.updateOne(

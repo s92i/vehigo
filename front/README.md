@@ -13,11 +13,15 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Partner onboarding
 
-Partner registration has three ordered steps: vehicle, verification documents,
-and payout details. Existing values are loaded on the server when a partner
-returns to a step. Replacing a document only uploads the changed file, while a
-changed completed application is moved out of the admin review queue until the
-partner submits the payout step again.
+Partner registration is an ordered eight-stage flow. The partner completes
+vehicle, verification-document, and payout setup before admin review and Video
+KYC. Once Video KYC is approved, the pricing stage stores the vehicle's base
+fare, per-kilometre rate, and per-minute waiting charge before final review.
+Pricing opens as a responsive modal within the partner dashboard, and submitting
+it creates a pending vehicle review for the admin. Only final vehicle approval
+activates the listing and completes the Live stage. Replacing a document only
+uploads the changed file, while material changes move the application back to
+the appropriate review stage.
 
 Browser and API validation share the rules in
 `src/features/partner/onboarding/validation.ts`. Page guards and API routes also

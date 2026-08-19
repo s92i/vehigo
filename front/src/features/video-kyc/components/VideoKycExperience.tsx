@@ -103,7 +103,7 @@ function VideoRoom({
   onLeave: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const onJoinRef = useRef(onJoin);
+  const onJoUSDef = useRef(onJoin);
   const onLeaveRef = useRef(onLeave);
   const [initializationError, setInitializationError] = useState<string | null>(
     null,
@@ -111,7 +111,7 @@ function VideoRoom({
   const [retryAttempt, setRetryAttempt] = useState(0);
 
   useEffect(() => {
-    onJoinRef.current = onJoin;
+    onJoUSDef.current = onJoin;
     onLeaveRef.current = onLeave;
   }, [onJoin, onLeave]);
 
@@ -144,11 +144,11 @@ function VideoRoom({
         const instance = ZegoUIKitPrebuilt.create(kitToken);
         videoRoom = instance;
 
-        instance.joinRoom({
+        instance.joUSDoom({
           container: containerRef.current,
           layout: "Auto",
           maxUsers: 2,
-          onJoinRoom: () => onJoinRef.current(),
+          onJoUSDoom: () => onJoUSDef.current(),
           onLeaveRoom: () => onLeaveRef.current(),
           scenario: { mode: ZegoUIKitPrebuilt.OneONoneCall },
           sharedLinks: [],

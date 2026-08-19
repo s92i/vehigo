@@ -11,12 +11,24 @@ export interface IVehicle {
   baseFare?: number;
   pricePerKm?: number;
   waitingCharge?: number;
+  pricingCurrency?: "USD";
+  pricingConfiguredAt?: Date;
+  reviewSubmittedAt?: Date;
+  reviewedAt?: Date;
   status: "approved" | "pending" | "rejected";
   rejectionReason?: string;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
+
+const hasAtMostTwoDecimalPlaces = (value: number) =>
+  Math.abs(Math.round(value * 100) - value * 100) < 1e-8;
+
+const currencyAmountValidation = {
+  validator: hasAtMostTwoDecimalPlaces,
+  message: "Pricing amounts can have at most two decimal places",
+};
 
 const vehicleSchema = new mongoose.Schema<IVehicle>(
   {
@@ -46,9 +58,31 @@ const vehicleSchema = new mongoose.Schema<IVehicle>(
       trim: true,
     },
     imageUrl: String,
-    baseFare: Number,
-    pricePerKm: Number,
-    waitingCharge: Number,
+    baseFare: {
+      type: Number,
+      min: 20,
+      max: 5000,
+      validate: currencyAmountValidation,
+    },
+    pricePerKm: {
+      type: Number,
+      min: 1,
+      max: 500,
+      validate: currencyAmountValidation,
+    },
+    waitingCharge: {
+      type: Number,
+      min: 0,
+      max: 100,
+      validate: currencyAmountValidation,
+    },
+    pricingCurrency: {
+      type: String,
+      enum: ["USD"],
+    },
+    pricingConfiguredAt: Date,
+    reviewSubmittedAt: Date,
+    reviewedAt: Date,
     status: {
       type: String,
       enum: ["approved", "rejected", "pending"],

@@ -19,6 +19,7 @@ export async function GET() {
       totalPendingPartners,
       totalRejectedPartners,
       pendingPartnerUsers,
+      pendingVehicleUsers,
     ] = await Promise.all([
       User.countDocuments({ role: "partner" }),
       User.countDocuments({ role: "partner", partnerStatus: "approved" }),
@@ -28,6 +29,14 @@ export async function GET() {
         role: "partner",
         partnerStatus: "pending",
         partnerOnboardingSteps: 3,
+      })
+        .select("_id name email")
+        .lean(),
+      User.find({
+        role: "partner",
+        partnerStatus: "approved",
+        videoKycStatus: "approved",
+        partnerOnboardingSteps: { $gte: 6, $lt: 8 },
       })
         .select("_id name email")
         .lean(),
@@ -45,6 +54,39 @@ export async function GET() {
       email: p.email,
       vehicleType: vehicleTypeMap.get(String(p._id)),
     }));
+    const pendingVehiclePartnerIds = pendingVehicleUsers.map((partner) =>
+      partner._id.toString(),
+    );
+    const pendingVehicles = await Vehicle.find({
+      owner: { $in: pendingVehiclePartnerIds },
+      status: "pending",
+      pricingConfiguredAt: { $exists: true },
+      baseFare: { $exists: true },
+      pricePerKm: { $exists: true },
+      waitingCharge: { $exists: true },
+    })
+      .select("owner type model number reviewSubmittedAt")
+      .sort({ reviewSubmittedAt: 1, updatedAt: 1 })
+      .lean();
+    const pendingVehicleMap = new Map(
+      pendingVehicles.map((vehicle) => [String(vehicle.owner), vehicle]),
+    );
+    const pendingVehicleReviews = pendingVehicleUsers.flatMap((partner) => {
+      const vehicle = pendingVehicleMap.get(String(partner._id));
+
+      return vehicle
+        ? [
+            {
+              _id: partner._id,
+              email: partner.email,
+              name: partner.name,
+              vehicleModel: vehicle.model,
+              vehicleNumber: vehicle.number,
+              vehicleType: vehicle.type,
+            },
+          ]
+        : [];
+    });
 
     return NextResponse.json(
       {
@@ -55,6 +97,7 @@ export async function GET() {
           totalRejectedPartners,
         },
         pendingPartnerReviews,
+        pendingVehicleReviews,
       },
       { status: 200 },
     );

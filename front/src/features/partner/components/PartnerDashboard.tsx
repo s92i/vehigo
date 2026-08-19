@@ -4,6 +4,7 @@ import {
   getPartnerProgress,
   type PartnerStepState,
 } from "@/features/partner/partner-progress";
+import PricingForm from "@/features/partner/onboarding/components/PricingForm";
 import { useAppSelector } from "@/redux/store";
 import {
   BadgeCheck,
@@ -16,7 +17,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 function StepMarker({
   id,
@@ -50,14 +51,24 @@ function StepMarker({
 function StepLink({
   children,
   className,
+  onClick,
   route,
   state,
 }: {
   children: ReactNode;
   className: string;
+  onClick?: () => void;
   route?: string;
   state: PartnerStepState;
 }) {
+  if (onClick && state !== "locked") {
+    return (
+      <button type="button" onClick={onClick} className={className}>
+        {children}
+      </button>
+    );
+  }
+
   if (route && state !== "locked") {
     return (
       <Link href={route} className={className}>
@@ -70,6 +81,7 @@ function StepLink({
 }
 
 export default function PartnerDashboard() {
+  const [pricingOpen, setPricingOpen] = useState(false);
   const userData = useAppSelector((state) => state.user.userData);
 
   if (!userData) {
@@ -95,9 +107,14 @@ export default function PartnerDashboard() {
   const videoKycApproved = userData.videoKycStatus === "approved";
   const videoKycRejected = userData.videoKycStatus === "rejected";
   const videoKycReady = videoKycPending || videoKycInProgress;
+  const finalReviewCurrent = progress.currentStep?.id === 7;
+  const vehicleReviewRejected =
+    userData.vehicleReviewStatus === "rejected";
+  const vehicleReviewPending = userData.vehicleReviewStatus === "pending";
   const currentStepNeedsAttention =
     (progress.currentStep?.id === 4 && reviewRejected) ||
-    (progress.currentStep?.id === 5 && videoKycRejected);
+    (progress.currentStep?.id === 5 && videoKycRejected) ||
+    (finalReviewCurrent && vehicleReviewRejected);
 
   const currentStageNote = progress.isLive
     ? "Your onboarding is complete and your vehicle is live."
@@ -112,11 +129,21 @@ export default function PartnerDashboard() {
           : videoKycInProgress
             ? "Your verification room is active. Rejoin if the call was interrupted."
             : "Your secure Video KYC room is ready. Join when an admin is available."
-        : videoKycApproved
-          ? "Video KYC is complete. The next onboarding stage will unlock soon."
+        : finalReviewCurrent
+          ? vehicleReviewRejected
+            ? userData.vehicleReviewRejectionReason ??
+              "Review the requested changes, update your pricing, and resubmit."
+            : vehicleReviewPending
+              ? "Your vehicle and pricing are with the admin team for final review."
+              : "Your pricing is saved. No action is needed while we complete the final review."
+          : progress.currentStep?.id === 6 && videoKycApproved
+          ? "Set a base fare, distance rate, and waiting charge for your vehicle."
+          : videoKycApproved
+          ? "Video KYC is complete. Continue with the next onboarding stage."
         : "This stage will unlock after the previous milestone is completed.";
 
   return (
+    <>
     <main className="min-h-screen bg-slate-100 px-4 pb-20 pt-28">
       <div className="mx-auto max-w-7xl space-y-8">
         <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -201,18 +228,23 @@ export default function PartnerDashboard() {
                               ? "Retry required"
                               : step.id === 5 && videoKycInProgress
                                 ? "In progress"
-                                : step.id === 5 && videoKycPending
+                            : step.id === 5 && videoKycPending
                                   ? "Ready"
+                                  : step.id === 7 && vehicleReviewRejected
+                                    ? "Changes requested"
+                                    : step.id === 7 && vehicleReviewPending
+                                      ? "In review"
                                   : "Current"
                         : "Locked";
 
                   return (
                     <li key={step.id} className="px-1 text-center">
                       <StepLink
+                        onClick={step.id === 6 ? () => setPricingOpen(true) : undefined}
                         route={step.route}
                         state={step.state}
-                        className={`group flex flex-col items-center rounded-2xl px-1 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black ${
-                          step.route && step.state !== "locked"
+                        className={`group flex w-full flex-col items-center rounded-2xl px-1 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black ${
+                          (step.route || step.id === 6) && step.state !== "locked"
                             ? "cursor-pointer"
                             : "cursor-default"
                         }`}
@@ -266,19 +298,24 @@ export default function PartnerDashboard() {
                             ? "In progress"
                             : step.id === 5 && videoKycPending
                               ? "Ready"
+                              : step.id === 7 && vehicleReviewRejected
+                                ? "Changes requested"
+                                : step.id === 7 && vehicleReviewPending
+                                  ? "In review"
                               : "Current stage"
                     : "Locked";
 
                 return (
                   <li key={step.id} className="relative">
                     <StepLink
+                      onClick={step.id === 6 ? () => setPricingOpen(true) : undefined}
                       route={step.route}
                       state={step.state}
                       className={`flex items-center gap-3 rounded-2xl border p-3 transition ${
                         step.state === "current"
                           ? "border-black bg-slate-50 shadow-sm"
                           : "border-slate-200 bg-white"
-                      } ${step.route && step.state !== "locked" ? "active:scale-[0.99]" : ""}`}
+                      } ${(step.route || step.id === 6) && step.state !== "locked" ? "active:scale-[0.99]" : ""}`}
                     >
                       <StepMarker id={step.id} state={step.state} />
                       <span className="min-w-0 flex-1">
@@ -306,7 +343,7 @@ export default function PartnerDashboard() {
                           {step.description}
                         </span>
                       </span>
-                      {step.route && step.state !== "locked" && (
+                      {(step.route || step.id === 6) && step.state !== "locked" && (
                         <ChevronRight size={17} className="shrink-0 text-slate-400" />
                       )}
                     </StepLink>
@@ -321,9 +358,11 @@ export default function PartnerDashboard() {
           className={`rounded-3xl border p-6 shadow-sm ${
             progress.isLive
               ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+              : finalReviewCurrent && vehicleReviewRejected
+                ? "border-red-200 bg-red-50 text-red-950"
               : videoKycRejected
                 ? "border-red-200 bg-red-50 text-red-950"
-                : videoKycReady
+                : videoKycReady || finalReviewCurrent
                   ? "border-amber-200 bg-amber-50 text-amber-950"
               : reviewReached
                 ? reviewApproved
@@ -336,9 +375,10 @@ export default function PartnerDashboard() {
           aria-live="polite"
         >
           <div className="flex items-start gap-3">
-            {progress.isLive || videoKycApproved ? (
+            {progress.isLive ||
+            (videoKycApproved && progress.currentStep?.id === 6) ? (
               <BadgeCheck className="mt-0.5 shrink-0" size={22} />
-            ) : reviewRejected || videoKycRejected ? (
+            ) : reviewRejected || videoKycRejected || vehicleReviewRejected ? (
               <TriangleAlert className="mt-0.5 shrink-0" size={22} />
             ) : (
               <Clock3 className="mt-0.5 shrink-0" size={22} />
@@ -353,7 +393,13 @@ export default function PartnerDashboard() {
                       ? "Video KYC call in progress"
                       : videoKycPending
                         ? "Your Video KYC room is ready"
-                        : videoKycApproved
+                        : finalReviewCurrent
+                          ? vehicleReviewRejected
+                            ? "Your vehicle review needs changes"
+                            : "Your vehicle is in final review"
+                          : progress.currentStep?.id === 6 && videoKycApproved
+                          ? "Your pricing step is ready"
+                          : videoKycApproved
                           ? "Video KYC approved"
                           : reviewRejected
                       ? "Your application needs changes"
@@ -364,7 +410,9 @@ export default function PartnerDashboard() {
                         : `${progress.currentStep?.title} is your current step`}
               </h2>
               <p className="mt-1 text-sm leading-6 opacity-75">
-                {reviewRejected
+                {vehicleReviewRejected && finalReviewCurrent
+                  ? userData.vehicleReviewRejectionReason ?? currentStageNote
+                  : reviewRejected
                   ? userData.rejectionReason ?? currentStageNote
                   : currentStageNote}
               </p>
@@ -394,10 +442,40 @@ export default function PartnerDashboard() {
                     <ChevronRight size={16} />
                   </Link>
                 )}
+              {progress.currentStep?.id === 6 && videoKycApproved && (
+                <button
+                  type="button"
+                  onClick={() => setPricingOpen(true)}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-emerald-950 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-900 cursor-pointer"
+                >
+                  Set vehicle pricing
+                  <ChevronRight size={16} />
+                </button>
+              )}
+              {finalReviewCurrent && vehicleReviewRejected && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPricingOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-red-950 px-4 py-2 text-sm font-semibold text-white"
+                  >
+                    Adjust pricing & resubmit
+                    <ChevronRight size={16} />
+                  </button>
+                  <Link
+                    href="/partner/onboarding/vehicle"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-950"
+                  >
+                    Update vehicle details
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </section>
       </div>
     </main>
+    <PricingForm open={pricingOpen} onClose={() => setPricingOpen(false)} />
+    </>
   );
 }

@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { getEffectiveVideoKycStatus } from "@/features/video-kyc/server/status";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
+import Vehicle from "@/models/vehicle.model";
 
 export async function GET() {
   try {
@@ -39,6 +40,14 @@ export async function GET() {
       );
     }
 
+    const vehicle = await Vehicle.findOne({ owner: user._id })
+      .select("status rejectionReason pricingConfiguredAt")
+      .lean();
+
+    const vehicleReviewStatus = !vehicle?.pricingConfiguredAt
+      ? "not_submitted"
+      : vehicle.status;
+
     return Response.json({
       id: user._id.toString(),
       name: user.name,
@@ -49,6 +58,8 @@ export async function GET() {
       rejectionReason: user.rejectionReason ?? null,
       videoKycStatus: getEffectiveVideoKycStatus(user),
       videoKycRejectionReason: user.videoKycRejectionReason ?? null,
+      vehicleReviewStatus,
+      vehicleReviewRejectionReason: vehicle?.rejectionReason ?? null,
     });
   } catch (error) {
     console.error("Get current user error:", error);

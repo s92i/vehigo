@@ -91,6 +91,9 @@ export async function POST(req: Request) {
       if (detailsChanged) {
         existingVehicle.status = "pending";
         existingVehicle.rejectionReason = undefined;
+        existingVehicle.isActive = false;
+        existingVehicle.reviewSubmittedAt = undefined;
+        existingVehicle.reviewedAt = undefined;
       }
 
       await existingVehicle.save();

@@ -1,9 +1,6 @@
 import type { VehicleType } from "./validation";
 
-export type PartnerDocumentField =
-  | "govId"
-  | "license"
-  | "registrationCert";
+export type PartnerDocumentField = "govId" | "license" | "registrationCert";
 
 export type VehicleFormValues = {
   type: VehicleType | "";
@@ -16,6 +13,18 @@ export type BankFormValues = {
   accountNumber: string;
   swiftBic: string;
   mobileNumber: string;
+};
+
+export type PricingFormValues = {
+  baseFare: string;
+  pricePerKm: string;
+  waitingCharge: string;
+};
+
+export type PricingVehicleSummary = {
+  model: string;
+  number: string;
+  type: VehicleType;
 };
 
 export type OnboardingProgressResponse = {
@@ -35,3 +44,30 @@ export type BankSubmissionResponse = OnboardingProgressResponse & {
   rejectionReason: null;
 };
 
+export type PricingSubmissionResponse = OnboardingProgressResponse & {
+  pricing: {
+    baseFare: number;
+    currency: "USD";
+    pricePerKm: number;
+    waitingCharge: number;
+  };
+  vehicleReview: {
+    rejectionReason: null;
+    status: "pending" | "approved";
+  };
+};
+
+export type PricingDetailsResponse = {
+  pricing: {
+    baseFare: number | null;
+    configuredAt: string | null;
+    currency: "USD";
+    pricePerKm: number | null;
+    waitingCharge: number | null;
+  };
+  vehicle: PricingVehicleSummary;
+  vehicleReview: {
+    rejectionReason: string | null;
+    status: "pending" | "approved" | "rejected";
+  };
+};

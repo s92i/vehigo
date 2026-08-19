@@ -6,12 +6,10 @@ import {
   CheckCircle2,
   Clock,
   LoaderCircle,
-  User,
   Users,
   Video,
   XCircle,
 } from "lucide-react";
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import Kpi from "./Kpi";
 import TabButton from "./TabButton";
@@ -30,6 +28,7 @@ type Tab = "kyc" | "partner" | "vehicle";
 type DashboardResponse = {
   stats: Stats;
   pendingPartnerReviews: ContentListItem[];
+  pendingVehicleReviews: ContentListItem[];
 };
 
 type VideoKycListItem = ContentListItem & {
@@ -41,10 +40,9 @@ function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<Tab>("partner");
   const [partnerReviews, setPartnerReviews] = useState<ContentListItem[]>([]);
   const [pendingKyc, setPendingKyc] = useState<VideoKycListItem[]>([]);
+  const [vehicleReviews, setVehicleReviews] = useState<ContentListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const vehicleReviews: ContentListItem[] = [];
-
   useEffect(() => {
     const controller = new AbortController();
 
@@ -59,6 +57,7 @@ function AdminDashboard() {
       .then(([dashboardResponse, videoKycResponse]) => {
         setStats(dashboardResponse.data.stats);
         setPartnerReviews(dashboardResponse.data.pendingPartnerReviews);
+        setVehicleReviews(dashboardResponse.data.pendingVehicleReviews);
         setPendingKyc(videoKycResponse.data);
       })
       .catch((requestError: unknown) => {
@@ -78,26 +77,24 @@ function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-linear-to-br from-gray-100 to-gray-200">
-      <div className="sticky top-0 bg-white/80 backdrop-blur-lg border-b z-40">
-        <div className="max-w-7xl mx-auto h-16 px-6 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Image
-              src="/logo0.png"
-              alt="Vehigo"
-              width={72}
-              height={42}
-              priority
-              className="h-auto w-[62px] object-contain sm:w-[68px]"
-            />
+      <main className="mx-auto max-w-7xl space-y-8 px-4 pb-12 pt-28 sm:px-6 sm:pb-16 lg:space-y-12">
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-gray-400">
+              Admin workspace
+            </p>
+            <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
+              Review centre
+            </h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-gray-500">
+              Move partner applications, identity calls, and vehicles through one clear approval flow.
+            </p>
           </div>
-          <div className="flex items-center gap-2 text-xs px-3 py-1.5 rounded-full bg-black text-white">
-            <User size={14} />
-            Admin Dashboard
-          </div>
-        </div>
-      </div>
-      <main className="max-w-7xl mx-auto px-6 py-12 space-y-16">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
+          <span className="inline-flex w-fit rounded-full bg-black px-4 py-2 text-xs font-semibold text-white">
+            {partnerReviews.length + pendingKyc.length + vehicleReviews.length} pending reviews
+          </span>
+        </header>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-6">
           <Kpi
             label="Total Partners"
             value={stats?.totalPartners ?? "—"}

@@ -15,6 +15,8 @@ export interface UserProfile {
     | "approved"
     | "rejected";
   videoKycRejectionReason: string | null;
+  vehicleReviewStatus: "not_submitted" | "pending" | "approved" | "rejected";
+  vehicleReviewRejectionReason: string | null;
 }
 
 interface UserState {
@@ -55,6 +57,19 @@ export const userSlice = createSlice({
         state.userData.rejectionReason = action.payload.rejectionReason;
       }
     },
+    setVehicleReviewState: (
+      state,
+      action: PayloadAction<{
+        status: UserProfile["vehicleReviewStatus"];
+        rejectionReason: string | null;
+      }>,
+    ) => {
+      if (state.userData) {
+        state.userData.vehicleReviewStatus = action.payload.status;
+        state.userData.vehicleReviewRejectionReason =
+          action.payload.rejectionReason;
+      }
+    },
   },
 });
 
@@ -62,6 +77,7 @@ export const {
   setPartnerOnboardingStep,
   setPartnerReviewState,
   setUserData,
+  setVehicleReviewState,
   startPartnerOnboarding,
 } = userSlice.actions;
 

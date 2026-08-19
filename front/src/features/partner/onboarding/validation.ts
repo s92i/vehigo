@@ -8,6 +8,12 @@ export const VEHICLE_TYPES = [
 
 export type VehicleType = (typeof VEHICLE_TYPES)[number];
 
+export const PRICING_LIMITS = {
+  baseFare: { min: 20, max: 5000 },
+  pricePerKm: { min: 1, max: 500 },
+  waitingCharge: { min: 0, max: 100 },
+} as const;
+
 const VEHICLE_NUMBER_REGEX = /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{4}$/;
 const SWIFT_BIC_REGEX = /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/;
 const BANK_ACCOUNT_REGEX = /^[A-Z0-9]{8,34}$/;
@@ -50,6 +56,27 @@ export const isSwiftBicValid = (value: string) =>
 export const isMobileNumberValid = (value: string) =>
   E164_MOBILE_REGEX.test(normalizeMobileNumber(value));
 
+const isAmountWithin = (
+  value: unknown,
+  limits: { min: number; max: number },
+) =>
+  typeof value === "number" &&
+  Number.isFinite(value) &&
+  value >= limits.min &&
+  value <= limits.max &&
+  Math.abs(Math.round(value * 100) - value * 100) < 1e-8;
+
+export const isBaseFareValid = (value: unknown) =>
+  isAmountWithin(value, PRICING_LIMITS.baseFare);
+
+export const isPricePerKmValid = (value: unknown) =>
+  isAmountWithin(value, PRICING_LIMITS.pricePerKm);
+
+export const isWaitingChargeValid = (value: unknown) =>
+  isAmountWithin(value, PRICING_LIMITS.waitingCharge);
+
+export const normalizePrice = (value: number) => Math.round(value * 100) / 100;
+
 export const ACCEPTED_DOCUMENT_TYPES = [
   "application/pdf",
   "image/heic",
@@ -68,4 +95,3 @@ export const ACCEPTED_DOCUMENT_INPUT = [
 ].join(",");
 
 export const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
-

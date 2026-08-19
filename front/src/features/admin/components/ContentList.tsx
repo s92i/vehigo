@@ -9,6 +9,8 @@ export type ContentListItem = {
   name: string;
   email: string;
   vehicleType?: string;
+  vehicleModel?: string;
+  vehicleNumber?: string;
   videoKycStatus?: "pending" | "in_progress";
 };
 
@@ -71,6 +73,16 @@ function ContentList({ data, type }: ContentListProps) {
                   {name}
                 </p>
                 <p className="truncate text-xs text-gray-500">{email}</p>
+                {type === "vehicle" && (
+                  <p className="mt-1 truncate text-[11px] font-medium text-gray-500">
+                    <span className="capitalize">
+                      {[item.vehicleType, item.vehicleModel]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                    {item.vehicleNumber ? ` · ${item.vehicleNumber}` : ""}
+                  </p>
+                )}
                 {type === "kyc" && item.videoKycStatus && (
                   <p className="mt-1 text-[10px] font-bold uppercase tracking-wide text-amber-600">
                     {item.videoKycStatus === "in_progress"
@@ -83,7 +95,7 @@ function ContentList({ data, type }: ContentListProps) {
             <div className="shrink-0">
               <motion.button
                 whileTap={{ scale: 0.96 }}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-sm font-semibold transition-colors cursor-pointer"
+                className="flex items-center gap-2 rounded-xl bg-neutral-950 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-neutral-800 sm:px-4 sm:text-sm cursor-pointer"
                 onClick={() => {
                   if (type === "partner") {
                     router.push(`/admin/reviews/partner/${item._id}`);
