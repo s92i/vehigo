@@ -1,10 +1,22 @@
 import { auth } from "@/auth";
 import { normalizePartnerVideoKycStatus } from "@/features/video-kyc/server/status";
+import type {
+  VideoCallCredentials,
+  VideoKycSession,
+} from "@/features/video-kyc/types";
+import {
+  AgoraConfigurationError,
+  createAgoraToken,
+  createVideoKycRoomId,
+} from "@/lib/agora";
 import connectDb from "@/lib/db";
-import { createVideoKycRoomId, createZegoToken } from "@/lib/zego";
 import User, { type IUser } from "@/models/user.model";
 import { isValidObjectId } from "mongoose";
 import { NextRequest } from "next/server";
+
+export const runtime = "nodejs";
+
+const PRIVATE_RESPONSE_HEADERS = { "Cache-Control": "private, no-store" };
 
 class VideoKycRequestError extends Error {
   constructor(
@@ -102,39 +114,48 @@ const ensureRoomId = async (partner: IUser) => {
 
 const errorResponse = (error: unknown) => {
   if (error instanceof VideoKycRequestError) {
-    return Response.json({ message: error.message }, { status: error.status });
+    return Response.json(
+      { message: error.message },
+      { headers: PRIVATE_RESPONSE_HEADERS, status: error.status },
+    );
   }
 
-  if (
-    error instanceof Error &&
-    error.message.startsWith("ZEGOCLOUD")
-  ) {
-    console.error("Video KYC configuration error", error);
+  if (error instanceof AgoraConfigurationError) {
+    console.error(
+      "Video KYC configuration error: check the server Agora configuration",
+    );
     return Response.json(
       { message: "Video verification is temporarily unavailable" },
-      { status: 503 },
+      { headers: PRIVATE_RESPONSE_HEADERS, status: 503 },
     );
   }
 
   console.error("Video KYC request failed", error);
   return Response.json(
     { message: "Unable to load the video verification session" },
-    { status: 500 },
+    { headers: PRIVATE_RESPONSE_HEADERS, status: 500 },
   );
 };
+
+const hasReachedVideoKyc = (partner: IUser) =>
+  partner.partnerStatus === "approved" && partner.partnerOnboardingSteps >= 4;
 
 export async function GET(req: NextRequest) {
   try {
     const requestedPartnerId = req.nextUrl.searchParams.get("partnerId");
     const { partner, requester } = await getVideoKycAccess(requestedPartnerId);
     const status = await normalizePartnerVideoKycStatus(partner);
-    const canJoin = status === "pending" || status === "in_progress";
-    let call = null;
+    const includeCredentials =
+      req.nextUrl.searchParams.get("credentials") !== "false";
+    const canJoin =
+      hasReachedVideoKyc(partner) &&
+      (status === "pending" || status === "in_progress");
+    let call: VideoCallCredentials | null = null;
 
-    if (canJoin) {
+    if (includeCredentials && canJoin) {
       const roomId = await ensureRoomId(partner);
       const userId = `${requester.role}-${requester._id.toString()}`;
-      const credentials = createZegoToken(userId);
+      const credentials = createAgoraToken(roomId, userId);
 
       call = {
         appId: credentials.appId,
@@ -155,11 +176,11 @@ export async function GET(req: NextRequest) {
           name: partner.name,
         },
         rejectionReason: partner.videoKycRejectionReason ?? null,
-        requesterRole: requester.role,
+        requesterRole: requester.role === "admin" ? "admin" : "partner",
         status,
-      },
+      } satisfies VideoKycSession,
       {
-        headers: { "Cache-Control": "private, no-store" },
+        headers: PRIVATE_RESPONSE_HEADERS,
         status: 200,
       },
     );
@@ -178,7 +199,17 @@ export async function POST(req: NextRequest) {
     let body: VideoKycActionBody;
 
     try {
-      body = (await req.json()) as VideoKycActionBody;
+      const parsedBody: unknown = await req.json();
+
+      if (
+        !parsedBody ||
+        typeof parsedBody !== "object" ||
+        Array.isArray(parsedBody)
+      ) {
+        throw new Error("Invalid request body");
+      }
+
+      body = parsedBody as VideoKycActionBody;
     } catch {
       throw new VideoKycRequestError("Invalid request body", 400);
     }
@@ -186,9 +217,20 @@ export async function POST(req: NextRequest) {
     const { partner, requester } = await getVideoKycAccess(body.partnerId);
 
     if (body.action === "start") {
+      await normalizePartnerVideoKycStatus(partner);
+
+      if (!hasReachedVideoKyc(partner)) {
+        throw new VideoKycRequestError(
+          "Your application must be approved before video verification",
+          409,
+        );
+      }
+
       const updatedPartner = await User.findOneAndUpdate(
         {
           _id: partner._id,
+          partnerStatus: "approved",
+          partnerOnboardingSteps: { $gte: 4 },
           videoKycStatus: { $in: ["pending", "in_progress"] },
         },
         { $set: { videoKycStatus: "in_progress" } },
@@ -204,7 +246,10 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      return Response.json({ status: updatedPartner.videoKycStatus });
+      return Response.json(
+        { status: updatedPartner.videoKycStatus },
+        { headers: PRIVATE_RESPONSE_HEADERS },
+      );
     }
 
     if (body.action === "retry") {
@@ -217,11 +262,15 @@ export async function POST(req: NextRequest) {
 
       const roomId = createVideoKycRoomId(partner._id.toString());
       const updatedPartner = await User.findOneAndUpdate(
-        { _id: partner._id, videoKycStatus: "rejected" },
+        {
+          _id: partner._id,
+          partnerStatus: "approved",
+          partnerOnboardingSteps: { $gte: 4 },
+          videoKycStatus: "rejected",
+        },
         {
           $set: {
             partnerOnboardingSteps: 4,
-            partnerStatus: "approved",
             videoKycRoomId: roomId,
             videoKycStatus: "pending",
           },
@@ -239,7 +288,10 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      return Response.json({ status: updatedPartner.videoKycStatus });
+      return Response.json(
+        { status: updatedPartner.videoKycStatus },
+        { headers: PRIVATE_RESPONSE_HEADERS },
+      );
     }
 
     throw new VideoKycRequestError("Unsupported video KYC action", 400);

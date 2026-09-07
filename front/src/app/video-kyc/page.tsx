@@ -22,5 +22,5 @@ export default async function VideoKycPage({
     redirect("/");
   }
 
-  return <VideoKycExperience partnerId={partnerId} />;
+  return <VideoKycExperience key={partnerId ?? "self"} partnerId={partnerId} />;
 }

@@ -1,6 +1,10 @@
 "use client";
 
 import axios from "axios";
+import AgoraVideoRoom from "./AgoraVideoRoom";
+import type { VideoCallCredentials, VideoKycSession } from "../types";
+import { useAppDispatch } from "@/redux/store";
+import { setUserData, type UserProfile } from "@/redux/userSlice";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -17,34 +21,6 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type VideoKycStatus =
-  | "not_required"
-  | "pending"
-  | "in_progress"
-  | "approved"
-  | "rejected";
-
-type VideoCallCredentials = {
-  appId: number;
-  expiresAt: number;
-  roomId: string;
-  token: string;
-  userId: string;
-  userName: string;
-};
-
-type VideoKycSession = {
-  call: VideoCallCredentials | null;
-  partner: {
-    email: string;
-    id: string;
-    name: string;
-  };
-  rejectionReason: string | null;
-  requesterRole: "admin" | "partner";
-  status: VideoKycStatus;
-};
-
 type ReviewAction = "approve" | "reject";
 
 const getRequestMessage = (error: unknown, fallback: string) =>
@@ -52,178 +28,12 @@ const getRequestMessage = (error: unknown, fallback: string) =>
     ? (error.response?.data?.message ?? fallback)
     : fallback;
 
-const getMediaDeviceErrorMessage = (error: unknown) => {
-  if (error instanceof DOMException) {
-    if (error.name === "NotReadableError") {
-      return "Your camera or microphone is already in use or could not be started. Close Camera, Teams, Zoom, and other browser tabs using these devices, then try again.";
-    }
-
-    if (error.name === "NotAllowedError" || error.name === "SecurityError") {
-      return "Camera and microphone access is blocked. Allow both permissions in your browser site settings, then try again.";
-    }
-
-    if (error.name === "NotFoundError") {
-      return "No working camera or microphone was found. Connect both devices and try again.";
-    }
-
-    if (error.name === "OverconstrainedError") {
-      return "The selected camera or microphone is unavailable. Choose another device in your browser settings and try again.";
-    }
-  }
-
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-
-  return "The secure video room could not start. Check your camera and microphone, then try again.";
-};
-
-const verifyMediaDevices = async () => {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error(
-      "This browser cannot access camera and microphone devices. Use a current browser over a secure connection.",
-    );
-  }
-
-  const mediaStream = await navigator.mediaDevices.getUserMedia({
-    audio: true,
-    video: true,
-  });
-
-  mediaStream.getTracks().forEach((track) => track.stop());
-};
-
-function VideoRoom({
-  call,
-  onJoin,
-  onLeave,
-}: {
-  call: VideoCallCredentials;
-  onJoin: () => void;
-  onLeave: () => void;
-}) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const onJoUSDef = useRef(onJoin);
-  const onLeaveRef = useRef(onLeave);
-  const [initializationError, setInitializationError] = useState<string | null>(
-    null,
-  );
-  const [retryAttempt, setRetryAttempt] = useState(0);
-
-  useEffect(() => {
-    onJoUSDef.current = onJoin;
-    onLeaveRef.current = onLeave;
-  }, [onJoin, onLeave]);
-
-  useEffect(() => {
-    let disposed = false;
-    let videoRoom: { destroy: () => void } | null = null;
-
-    const initializeRoom = async () => {
-      try {
-        await verifyMediaDevices();
-
-        if (disposed) {
-          return;
-        }
-
-        const { ZegoUIKitPrebuilt } =
-          await import("@zegocloud/zego-uikit-prebuilt");
-
-        if (disposed || !containerRef.current) {
-          return;
-        }
-
-        const kitToken = ZegoUIKitPrebuilt.generateKitTokenForProduction(
-          call.appId,
-          call.token,
-          call.roomId,
-          call.userId,
-          call.userName,
-        );
-        const instance = ZegoUIKitPrebuilt.create(kitToken);
-        videoRoom = instance;
-
-        instance.joUSDoom({
-          container: containerRef.current,
-          layout: "Auto",
-          maxUsers: 2,
-          onJoUSDoom: () => onJoUSDef.current(),
-          onLeaveRoom: () => onLeaveRef.current(),
-          scenario: { mode: ZegoUIKitPrebuilt.OneONoneCall },
-          sharedLinks: [],
-          showInviteToCohostButton: false,
-          showLeavingView: false,
-          showPreJoinView: true,
-          showRemoveUserButton: false,
-          showRoomDetailsButton: false,
-          showRoomTimer: true,
-          showScreenSharingButton: false,
-          showTextChat: false,
-          showUserList: false,
-          turnOnCameraWhenJoining: true,
-          turnOnMicrophoneWhenJoining: true,
-        });
-      } catch (error) {
-        if (!disposed) {
-          setInitializationError(getMediaDeviceErrorMessage(error));
-        }
-      }
-    };
-
-    void initializeRoom();
-
-    return () => {
-      disposed = true;
-      videoRoom?.destroy();
-    };
-  }, [call, retryAttempt]);
-
-  if (initializationError) {
-    return (
-      <div className="grid min-h-[520px] place-items-center rounded-3xl bg-slate-950 px-6 text-center text-white">
-        <div>
-          <TriangleAlert className="mx-auto" size={30} />
-          <p className="mt-4 max-w-md text-sm leading-6 text-slate-300">
-            {initializationError}
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setInitializationError(null);
-              setRetryAttempt((attempt) => attempt + 1);
-            }}
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-slate-950"
-          >
-            <RotateCcw size={16} />
-            Check devices again
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative min-h-[520px] overflow-hidden rounded-3xl bg-slate-950 shadow-2xl">
-      <div
-        ref={containerRef}
-        className="absolute inset-0 z-10 [&>div]:h-full! [&>div]:w-full!"
-      />
-      <div className="pointer-events-none absolute inset-0 grid place-items-center text-slate-500">
-        <div className="flex items-center gap-2 text-sm">
-          <LoaderCircle className="animate-spin" size={18} />
-          Preparing secure video…
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function VideoKycExperience({
   partnerId,
 }: {
   partnerId?: string;
 }) {
+  const dispatch = useAppDispatch();
   const [session, setSession] = useState<VideoKycSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -232,15 +42,20 @@ export default function VideoKycExperience({
   const [reviewAction, setReviewAction] = useState<ReviewAction | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmApproval, setConfirmApproval] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [rejoining, setRejoining] = useState(false);
   const hasMarkedStarted = useRef(false);
+  const sessionRevision = useRef(0);
+  const sessionController = useRef<AbortController | null>(null);
 
   const fetchSession = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, credentials = true) => {
       const { data } = await axios.get<VideoKycSession>(
         "/api/video-kyc/session",
         {
-          params: partnerId ? { partnerId } : undefined,
+          params: { partnerId, credentials },
           signal,
+          timeout: 15_000,
         },
       );
       return data;
@@ -250,9 +65,11 @@ export default function VideoKycExperience({
 
   useEffect(() => {
     const controller = new AbortController();
+    sessionController.current = controller;
 
     void fetchSession(controller.signal)
       .then((data) => {
+        if (controller.signal.aborted) return;
         setSession(data);
         setPageError(null);
         setCallEnded(false);
@@ -271,8 +88,103 @@ export default function VideoKycExperience({
         }
       });
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      sessionRevision.current += 1;
+    };
   }, [fetchSession]);
+
+  const sessionStatus = session?.status;
+  const requesterRole = session?.requesterRole;
+
+  // Receive the other participant's review outcome without restarting the call.
+  useEffect(() => {
+    if (sessionStatus !== "pending" && sessionStatus !== "in_progress") return;
+
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      const revision = sessionRevision.current;
+      try {
+        const data = await fetchSession(controller.signal, false);
+        if (controller.signal.aborted || revision !== sessionRevision.current)
+          return;
+        const active =
+          data.status === "pending" || data.status === "in_progress";
+        if (!active) sessionRevision.current += 1;
+        setSession((current) => ({
+          ...data,
+          call: active ? (current?.call ?? null) : null,
+        }));
+        setSyncError(null);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        if (
+          axios.isAxiosError(error) &&
+          [401, 403, 404].includes(error.response?.status ?? 0)
+        ) {
+          setPageError(
+            "Your access to this verification has ended. Return to the dashboard and sign in again.",
+          );
+        } else {
+          setSyncError(
+            "Unable to refresh the review status. Checking again shortly.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(poll, 5_000);
+      }
+    };
+    timer = setTimeout(poll, 5_000);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [fetchSession, sessionStatus]);
+
+  // Keep the partner dashboard's next onboarding stage in sync after a decision.
+  useEffect(() => {
+    if (requesterRole !== "partner" || !sessionStatus) return;
+    const controller = new AbortController();
+    void axios
+      .get<UserProfile>("/api/user/me", { signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) dispatch(setUserData(data));
+      })
+      .catch(() => {
+        /* The next dashboard load can retry profile synchronization. */
+      });
+    return () => controller.abort();
+  }, [dispatch, requesterRole, sessionStatus]);
+
+  const refreshCredentials =
+    useCallback(async (): Promise<VideoCallCredentials | null> => {
+      const revision = ++sessionRevision.current;
+      const signal = sessionController.current?.signal;
+      const data = await fetchSession(signal);
+      if (signal?.aborted || revision !== sessionRevision.current) return null;
+      setSession(data);
+      setSyncError(null);
+      return data.call;
+    }, [fetchSession]);
+
+  const rejoinCall = async () => {
+    setRejoining(true);
+    setActionError(null);
+    try {
+      const call = await refreshCredentials();
+      if (call) setCallEnded(false);
+    } catch (error) {
+      setActionError(
+        getRequestMessage(
+          error,
+          "Unable to rejoin this verification. Try again.",
+        ),
+      );
+    } finally {
+      setRejoining(false);
+    }
+  };
 
   const markCallStarted = useCallback(async () => {
     if (hasMarkedStarted.current) {
@@ -287,7 +199,9 @@ export default function VideoKycExperience({
         partnerId,
       });
       setSession((current) =>
-        current ? { ...current, status: "in_progress" } : current,
+        current?.status === "pending"
+          ? { ...current, status: "in_progress" }
+          : current,
       );
     } catch (error) {
       hasMarkedStarted.current = false;
@@ -309,6 +223,7 @@ export default function VideoKycExperience({
 
     setReviewAction(action);
     setActionError(null);
+    sessionRevision.current += 1;
 
     try {
       const { data } = await axios.post<{
@@ -319,6 +234,7 @@ export default function VideoKycExperience({
         action === "reject" ? { reason } : undefined,
       );
 
+      sessionRevision.current += 1;
       setSession((current) =>
         current
           ? {
@@ -343,15 +259,25 @@ export default function VideoKycExperience({
   const requestRetry = async () => {
     setReviewAction("approve");
     setActionError(null);
+    sessionRevision.current += 1;
 
     try {
       await axios.post("/api/video-kyc/session", { action: "retry" });
-      setLoading(true);
-      const data = await fetchSession();
-      setSession(data);
+      setSession((current) =>
+        current
+          ? {
+              ...current,
+              call: null,
+              status: "pending",
+              rejectionReason: null,
+            }
+          : current,
+      );
+      setCallEnded(true);
+      hasMarkedStarted.current = false;
+      const call = await refreshCredentials();
       setPageError(null);
-      setCallEnded(false);
-      hasMarkedStarted.current = data.status === "in_progress";
+      if (call) setCallEnded(false);
     } catch (error) {
       setActionError(
         getRequestMessage(
@@ -361,6 +287,7 @@ export default function VideoKycExperience({
       );
     } finally {
       setReviewAction(null);
+      setLoading(false);
     }
   };
 
@@ -432,8 +359,14 @@ export default function VideoKycExperience({
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <section>
             {callActive && session.call ? (
-              <VideoRoom
+              <AgoraVideoRoom
+                key={`${session.call.roomId}:${session.call.userId}`}
                 call={session.call}
+                remoteName={isAdmin ? session.partner.name : "Vehigo reviewer"}
+                remoteUserId={
+                  isAdmin ? `partner-${session.partner.id}` : undefined
+                }
+                refreshCredentials={refreshCredentials}
                 onJoin={() => void markCallStarted()}
                 onLeave={() => setCallEnded(true)}
               />
@@ -452,6 +385,12 @@ export default function VideoKycExperience({
                       Video KYC is complete and the partner can continue to the
                       next onboarding stage.
                     </p>
+                    <Link
+                      href="/"
+                      className="mt-6 inline-flex rounded-full bg-black px-5 py-2.5 text-sm font-semibold text-white"
+                    >
+                      Continue to dashboard
+                    </Link>
                   </div>
                 ) : session.status === "rejected" ? (
                   <div>
@@ -497,6 +436,19 @@ export default function VideoKycExperience({
                         ? "Record the verification decision using the review panel."
                         : "Your call has ended. The admin will record the outcome shortly."}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => void rejoinCall()}
+                      disabled={rejoining}
+                      className="mt-6 inline-flex items-center gap-2 rounded-full bg-black px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      {rejoining ? (
+                        <LoaderCircle className="animate-spin" size={16} />
+                      ) : (
+                        <RotateCcw size={16} />
+                      )}
+                      Rejoin call
+                    </button>
                   </div>
                 )}
               </div>
@@ -514,8 +466,9 @@ export default function VideoKycExperience({
                 {session.partner.email}
               </p>
               <div className="mt-5 rounded-2xl bg-slate-100 p-4 text-xs leading-5 text-slate-600">
-                Confirm the participant’s face and identity details against the
-                documents submitted during onboarding.
+                {isAdmin
+                  ? "Confirm the participant’s face and identity details against the documents submitted during onboarding."
+                  : "Keep your identity document ready and your face clearly visible. A Vehigo reviewer will guide you through the check."}
               </div>
             </section>
 
@@ -612,6 +565,14 @@ export default function VideoKycExperience({
               >
                 {actionError}
               </div>
+            )}
+            {syncError && (
+              <p
+                role="status"
+                className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"
+              >
+                {syncError}
+              </p>
             )}
           </aside>
         </div>

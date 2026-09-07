@@ -6,11 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:video-kyc": "node --test tests/video-kyc-server.test.cjs && vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1109.0",
     "@reduxjs/toolkit": "^2.12.0",
+    "agora-rtc-sdk-ng": "^4.24.8",
+    "agora-token": "^2.0.6",
     "axios": "^1.18.1",
     "bcryptjs": "^3.0.3",
     "lucide-react": "^1.27.0",
@@ -27,14 +31,18 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@zegocloud/zego-uikit-prebuilt": "^2.18.1",
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
+    "jsdom": "26",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite": "^7",
+    "vitest": "^5.0.0"
   }
 }

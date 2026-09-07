@@ -32,7 +32,57 @@ unique `swiftBic_1` index once during deployment. A SWIFT/BIC identifies a bank
 and must be reusable by multiple partners; `owner_1` is now the unique record
 key instead.
 
-## Getting Started
+## Video KYC with Agora
+
+Video KYC connects an approved partner with a Vehigo admin for a live identity
+check. The browser uses `agora-rtc-sdk-ng`; the Next.js server issues short-lived
+AccessToken2 credentials using `agora-token`.
+
+Add these variables to your existing `front/.env` or `front/.env.local` and to
+the deployment's server environment, then restart the app:
+
+```dotenv
+AGORA_APP_ID=your_32_character_agora_app_id
+AGORA_APP_CERTIFICATE=your_32_character_agora_app_certificate
+```
+
+Use the App ID and enabled App Certificate from the same Agora project. The
+certificate is server-only: never use a `NEXT_PUBLIC_` prefix. Only the App ID,
+channel, account ID and expiring token are returned to an authorized browser.
+The former provider's environment variables are no longer used. The AI agent
+package is unnecessary for this human review flow.
+
+After application approval, the partner joins from their dashboard and an admin
+opens the same partner from the pending Video KYC queue. Both see a device
+preview before joining. The room supports microphone/camera controls, leaving,
+rejoining, and refreshing authorization during longer calls. Tokens are valid
+for ten minutes and are scoped to the authenticated user and that partner's
+channel. Status polling does not generate tokens.
+
+Approval unlocks pricing; rejection shows feedback and lets the partner request
+another call in a new channel. Both pages check for review outcomes every five
+seconds and release media when verification ends. Existing stored room IDs
+continue to work; no room migration is needed. There is no recording or AI
+reviewer in this flow.
+
+Use HTTPS in deployment (localhost works for development) and allow camera and
+microphone access. For a live check, use two separate browser profiles/devices:
+
+1. Join as an approved partner, then open that partner's call as an admin.
+2. Verify both video feeds and audio, mute/unmute, camera toggle, leave/rejoin.
+3. Keep a call open for over ten minutes to confirm token renewal.
+4. Approve or reject from the admin page and confirm the partner sees the result
+   within five seconds. After rejection, request another call and reopen it
+   from the admin queue.
+
+Run `yarn test:video-kyc`, `yarn lint`, and `yarn build` for automated checks.
+The tests use mocked devices, transport and database access; they do not verify
+the Agora project's live connectivity or physical devices.
+
+References: [Agora Web SDK](https://api-ref.agora.io/en/video-sdk/web/4.x/interfaces/iagorartcclient.html)
+and [Agora token generation](https://github.com/AgoraIO/Tools/tree/master/DynamicKey/AgoraDynamicKey/nodejs).
+
+## Running locally
 
 First, run the development server:
 

@@ -1,9 +1,6 @@
 import "server-only";
 
-import User, {
-  type IUser,
-  type VideoKycStatus,
-} from "@/models/user.model";
+import User, { type IUser, type VideoKycStatus } from "@/models/user.model";
 
 type PartnerVideoKycState = {
   partnerOnboardingSteps: number;
@@ -49,17 +46,40 @@ export const normalizeLegacyPendingVideoKycQueue = async () => {
 export const normalizePartnerVideoKycStatus = async (partner: IUser) => {
   const effectiveStatus = getEffectiveVideoKycStatus(partner);
 
-  if (effectiveStatus !== partner.videoKycStatus) {
-    await User.updateOne(
+  if (
+    effectiveStatus === "pending" &&
+    effectiveStatus !== partner.videoKycStatus
+  ) {
+    const normalizedPartner = await User.findOneAndUpdate(
       { _id: partner._id, ...getLegacyPendingVideoKycFilter() },
       {
         $set: { videoKycStatus: effectiveStatus },
         $max: { partnerOnboardingSteps: 4 },
         $unset: { videoKycRejectionReason: 1 },
       },
+      { new: true },
+    ).select(
+      "partnerOnboardingSteps partnerStatus videoKycStatus videoKycRejectionReason",
     );
-    partner.videoKycStatus = effectiveStatus;
-    partner.videoKycRejectionReason = undefined;
+
+    // A review can finish while legacy state is being normalized. Use the
+    // stored result so that a finished verification is not reopened in memory.
+    const currentPartner =
+      normalizedPartner ??
+      (await User.findById(partner._id).select(
+        "partnerOnboardingSteps partnerStatus videoKycStatus videoKycRejectionReason",
+      ));
+
+    if (!currentPartner) {
+      throw new Error("Partner no longer exists");
+    }
+
+    partner.partnerOnboardingSteps = currentPartner.partnerOnboardingSteps;
+    partner.partnerStatus = currentPartner.partnerStatus;
+    partner.videoKycStatus = currentPartner.videoKycStatus;
+    partner.videoKycRejectionReason = currentPartner.videoKycRejectionReason;
+
+    return partner.videoKycStatus;
   }
 
   return effectiveStatus;
