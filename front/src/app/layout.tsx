@@ -5,6 +5,7 @@ import "./globals.css";
 import Provider from "@/lib/Provider";
 import ReduxProvider from "@/redux/ReduxProvider";
 import SessionUserSync from "@/features/auth/components/SessionUserSync";
+import SocketConnection from "@/lib/SocketConnection";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -36,6 +37,7 @@ export default function RootLayout({
         <Provider>
           <ReduxProvider>
             <SessionUserSync />
+            <SocketConnection />
             {children}
           </ReduxProvider>
         </Provider>

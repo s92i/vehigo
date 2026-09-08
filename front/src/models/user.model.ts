@@ -17,6 +17,12 @@ export interface IUser extends Document {
   otpExpiresAt?: Date;
   partnerOnboardingSteps: number;
   mobileNumber?: string;
+  socketId: string | null;
+  location?: {
+    type: "Point";
+    coordinates: [number, number];
+  };
+  isOnline: boolean;
   videoKycStatus: VideoKycStatus;
   videoKycRoomId?: string;
   videoKycRejectionReason?: string;
@@ -25,6 +31,20 @@ export interface IUser extends Document {
   createdAt: Date;
   updatedAt: Date;
 }
+
+const pointSchema = new Schema({
+  type: { type: String, enum: ["Point"], required: true },
+  coordinates: {
+    type: [Number],
+    required: true,
+    default: undefined,
+    validate: {
+      validator: (value: number[]) => value.length === 2 && value.every(Number.isFinite)
+        && Math.abs(value[0]) <= 180 && Math.abs(value[1]) <= 90,
+      message: "Coordinates must be [longitude, latitude] within valid ranges.",
+    },
+  },
+}, { _id: false });
 
 const userSchema = new Schema<IUser>(
   {
@@ -92,9 +112,24 @@ const userSchema = new Schema<IUser>(
     otpExpiresAt: {
       type: Date,
     },
+    socketId: {
+      type: String,
+      default: null,
+    },
+    location: {
+      type: pointSchema,
+      default: undefined,
+    },
+    isOnline: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   { timestamps: true },
 );
+
+userSchema.index({ location: "2dsphere" });
 
 const User: Model<IUser> =
   (models.User as Model<IUser>) || model<IUser>("User", userSchema);
