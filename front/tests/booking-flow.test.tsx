@@ -83,9 +83,35 @@ describe("booking and results continuity", () => {
     render(<SearchPage />);
     expect(screen.getByRole("heading", { name: "Car options" })).toBeTruthy();
     expect(screen.queryByRole("radio")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Car", exact: true })).toBeNull();
-    await waitFor(() => expect(screen.getByText("No car listings yet")).toBeTruthy());
-    expect(screen.getByRole("link", { name: "Change", exact: true }).getAttribute("href")).toContain("vehicle=car");
+    expect(screen.queryByRole("button", { name: "Car" })).toBeNull();
+    await waitFor(() => expect(screen.getByText("No nearby car vehicles")).toBeTruthy());
+    expect(screen.getByRole("link", { name: "Change" }).getAttribute("href")).toContain("vehicle=car");
+  });
+  it("searches near the pickup while routing is pending and keeps vehicles through a route retry", async () => {
+    mocks.query = validQuery;
+    let resolveRoute!: (response: unknown) => void;
+    let routeAttempts = 0;
+    const fetch = vi.fn().mockImplementation((url: string) => {
+      if (url === "/api/vehicles/nearby") return Promise.resolve({ ok: true, json: async () => ({ vehicles: [
+        { id: "car", type: "car", model: "Nearby Car", baseFare: 20, pricePerKm: 2, waitingCharge: 0, currency: "USD", pickupDistanceKm: 1 },
+      ] }) });
+      if (++routeAttempts === 1) return new Promise(resolve => { resolveRoute = resolve; });
+      return Promise.resolve({ ok: true, json: async () => ({ code: "Ok", routes: [{ distance: 70000, duration: 3800, geometry: { coordinates: [[6.6, 36.3], [6.8, 36.7]] } }] }) });
+    });
+    vi.stubGlobal("fetch", fetch);
+    render(<SearchPage />);
+    expect(await screen.findByText("Nearby Car")).toBeTruthy();
+    expect(screen.getByText("Mapping your journey")).toBeTruthy();
+    expect(screen.getByText("Fare pending")).toBeTruthy();
+    expect(fetch).toHaveBeenCalledWith("/api/vehicles/nearby", expect.objectContaining({
+      body: JSON.stringify({ latitude: 36.3641642, longitude: 6.6084281, vehicleType: "car" }),
+    }));
+    resolveRoute({ ok: false });
+    expect(await screen.findByRole("button", { name: "Retry route" })).toBeTruthy();
+    expect(screen.getByText("Nearby Car")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry route" }));
+    expect(await screen.findByText("$160.00")).toBeTruthy();
+    expect(fetch.mock.calls.filter(([url]) => url === "/api/vehicles/nearby")).toHaveLength(1);
   });
   it("repairs incomplete search links before fetching routes or listings", () => {
     mocks.query = "pickup=Constantine&drop=Skikda";

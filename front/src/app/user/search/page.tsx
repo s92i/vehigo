@@ -10,6 +10,7 @@ import { formatDuration, parseDrivingRoute, type Coordinates, type RouteState } 
 import FlowSteps from "@/features/user/components/FlowSteps";
 import VehicleIcon from "@/features/user/components/VehicleIcon";
 import VehicleResults from "@/features/user/components/VehicleResults";
+import { NEARBY_RADIUS_KM } from "@/features/user/nearby-vehicles";
 import styles from "@/features/user/components/search.module.css";
 
 const SearchMap = dynamic(() => import("@/features/user/components/SearchMap"), {
@@ -68,12 +69,13 @@ function TripSearch({ trip }: { trip: ValidTrip }) {
         </div>
         <Link className={styles.secondary} href={editHref}><Pencil size={14} />Edit trip</Link>
       </div>
-      <div className={styles.heading}><div><h1>{selected.label} options</h1><p>For the vehicle and route you selected. Compare estimated fares below.</p></div>{route && <span className={styles.routeReady}><Check size={13} />Route calculated</span>}</div>
+      <div className={styles.heading}><div><h1>{selected.label} options</h1><p>Online partners within {NEARBY_RADIUS_KM} km of your pickup. Compare estimated fares below.</p></div>{route && <span className={styles.routeReady}><Check size={13} />Route calculated</span>}</div>
       <div className={styles.columns}>
         <div>
           {routeState.status === "error" ? <div className={styles.routeError} role="alert"><div className={styles.emptyIcon}><Route size={24} /></div><h2>Let’s get your route back</h2><p>{routeState.message}</p><button className={styles.secondary} onClick={retryRoute}>Retry route</button><Link href={editHref} className={styles.inlineLink}>Edit locations</Link></div>
             : routeState.status === "loading" ? <div className={styles.routeError} role="status"><LoaderCircle size={24} className={styles.spinner} /><h2>Mapping your journey</h2><p>Calculating the road distance so your fare estimates are based on the actual route.</p></div>
-            : <VehicleResults key={trip.vehicle} type={trip.vehicle} distanceKm={routeState.route.distanceKm} editHref={editHref} />}
+            : null}
+          <VehicleResults type={trip.vehicle} pickupPosition={trip.pickup.position} distanceKm={route?.distanceKm} editHref={editHref} />
         </div>
         <aside className={styles.summary} aria-label="Trip summary">
           <div className={styles.summaryTitle}><h2>Your selection</h2><Link href={`${editHref}#vehicle`}>Change</Link></div>

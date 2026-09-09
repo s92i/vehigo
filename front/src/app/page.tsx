@@ -24,10 +24,10 @@ export default async function Home() {
       ) : (
         <>
           <Nav />
-          <PublicHome />
+          <PublicHome isRider={role === "user"} />
         </>
       )}
-      <Footer />
+      <Footer showExplore={role !== "partner" && role !== "admin"} />
     </div>
   );
 }

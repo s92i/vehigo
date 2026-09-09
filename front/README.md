@@ -82,6 +82,45 @@ the Agora project's live connectivity or physical devices.
 References: [Agora Web SDK](https://api-ref.agora.io/en/video-sdk/web/4.x/interfaces/iagorartcclient.html)
 and [Agora token generation](https://github.com/AgoraIO/Tools/tree/master/DynamicKey/AgoraDynamicKey/nodejs).
 
+## Nearby vehicle search
+
+The booking search page sends the selected pickup's numeric `latitude`,
+`longitude`, and `vehicleType` to `POST /api/vehicles/nearby`. Authentication is
+required. The response is `{ vehicles: [...] }`, including public vehicle and
+pricing fields plus `pickupDistanceKm`. Empty results return 200; invalid input
+returns 400, missing authentication returns 401, and service failures return 503.
+Responses are not cached.
+
+The search returns up to 50 closest matching vehicles within 10 km of pickup.
+Partners must be online with approved onboarding and video KYC; their vehicle
+must be active, approved, and priced in USD. MongoDB uses the existing
+`User.location` 2dsphere index and unique `Vehicle.owner` index in one aggregation,
+with a five-second query time limit. Ensure those schema indexes exist when
+automatic index creation is disabled. The limit is applied after vehicle
+filtering so nearby partners with other vehicle types do not hide matches.
+See MongoDB's [$geoNear](https://www.mongodb.com/docs/manual/reference/operator/aggregation/geoNear/)
+and [$lookup](https://www.mongodb.com/docs/manual/reference/operator/aggregation/lookup/) documentation.
+
+Nearby search and road routing run concurrently. Pickup distance is a straight-line
+distance; fare estimates use the road route and appear once it loads. Refresh
+checks current availability. This step does not reserve a vehicle.
+
+Run the focused checks from `front`:
+
+```bash
+npx vitest run tests/nearby-vehicles-api.test.tsx tests/search-trip.test.tsx tests/booking-flow.test.tsx
+```
+
+The database integration test is opt-in. It reads `MONGODB_URI` from the environment
+or `.env.local`, writes only uniquely named temporary collections, and removes
+them afterward. In PowerShell:
+
+```powershell
+$env:RUN_NEARBY_DB_TESTS = '1'
+npx vitest run tests/nearby-vehicles-db.test.tsx
+Remove-Item Env:RUN_NEARBY_DB_TESTS
+```
+
 ## Running locally
 
 First, run the development server:

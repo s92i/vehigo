@@ -1,68 +1,29 @@
 "use client";
 
-import { RootState } from "@/redux/store";
-import { Bike, Bus, Car, Truck } from "lucide-react";
-import { motion } from "motion/react";
-import { useSelector } from "react-redux";
+import Image from "next/image";
+import { ArrowDown, ArrowRight, Compass, MapPin, MoveUpRight } from "lucide-react";
+import styles from "./home.module.css";
 
-function HeroSection({ onAuthRequired }: { onAuthRequired: () => void }) {
-  const { userData } = useSelector((state: RootState) => state.user);
-
-  return (
-    <div className="relative min-h-screen w-full overflow-hidden">
-      <div
-        className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: "url('/heroImage.jpg')" }}
-      />
-      <div className="absolute inset-0 bg-black/80" />
-      <div className="relative z-10 min-h-screen flex flex-col items-center justify-center px-4 text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="text-white font-extrabold text-4xl sm:text-5xl md:text-7xl"
-        >
-          Book Any Vehicle
-        </motion.div>
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.6 }}
-          className="mt-4 max-w-xl text-gray-300"
-        >
-          From daily rides to heavy transport - all in one platform
-        </motion.p>
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
-          className="mt-8 flex gap-8 text-gray-300"
-        >
-          <Bike size={30} />
-          <Car size={30} />
-          <Bus size={30} />
-          <Truck size={30} />
-        </motion.div>
-        <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          className="mt-12 px-10 py-4 bg-white text-black rounded-full font-semibold shadow-xl cursor-pointer"
-          onClick={() => {
-            if (!userData) {
-              onAuthRequired();
-              return;
-            }
-
-            document
-              .getElementById("vehicle-categories")
-              ?.scrollIntoView({ behavior: "smooth" });
-          }}
-        >
-          {userData ? "Explore vehicles" : "Book now"}
-        </motion.button>
+export default function HeroSection({ onBook }: { onBook: () => void }) {
+  return <section className={styles.hero} aria-labelledby="hero-heading">
+    <div className={styles.heroCopy}>
+      <p className={styles.eyebrow}><span className={styles.statusDot} /> EVERY JOURNEY STARTS HERE</p>
+      <h1 id="hero-heading">Life moves.<br />Let’s <span>go with it.</span></h1>
+      <p className={styles.heroDescription}>Across the city. Beyond the everyday.<br />Find the right vehicle for wherever you’re headed.</p>
+      <div className={styles.heroActions}>
+        <button type="button" className={styles.primaryButton} onClick={onBook}>Find my ride <ArrowRight size={19} aria-hidden="true" /></button>
+        <a className={styles.textLink} href="#vehicle-categories">Explore vehicles <ArrowDown size={16} aria-hidden="true" /></a>
       </div>
+      <div className={styles.heroNote}><span className={styles.noteIcon}><Compass size={21} aria-hidden="true" /></span><p><strong>Small trips. Big possibilities.</strong><br />Bikes, cars, cargo, and everything in between.</p></div>
     </div>
-  );
+    <div className={styles.heroVisual}>
+      <Image src="/heroImage.jpg" alt="A vehicle navigation display showing the road ahead" fill priority sizes="(max-width: 760px) 100vw, 50vw" className={styles.heroPhoto} />
+      <div className={styles.photoShade} />
+      <div className={styles.visualTop}><span><span className={styles.statusDot} /> MADE FOR YOUR EVERYDAY</span><MoveUpRight size={24} aria-hidden="true" /></div>
+      <div className={styles.visualCaption}><span>THE ROAD IS YOURS.</span><p>A new day.<br />A new direction.</p></div>
+      <div className={styles.journeyCard}><span className={styles.journeyIcon}><MapPin size={22} aria-hidden="true" /></span><div><span>YOUR NEXT CHAPTER</span><strong>Where do you want to go?</strong></div><ArrowRight size={19} aria-hidden="true" /></div>
+      <span className={styles.visualIndex}>01 / ENDLESS POSSIBILITIES</span>
+    </div>
+    <div className={styles.heroBottom}><span>ONE PLATFORM. EVERY KIND OF JOURNEY.</span><a href="#how-it-works">Discover how it works <ArrowDown size={14} aria-hidden="true" /></a></div>
+  </section>;
 }
-
-export default HeroSection;

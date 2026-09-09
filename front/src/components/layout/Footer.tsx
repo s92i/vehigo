@@ -1,54 +1,25 @@
-"use client";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 
-import { motion } from "motion/react";
-import {
-  FaXTwitter,
-  FaLinkedinIn,
-  FaFacebookF,
-  FaInstagram,
-} from "react-icons/fa6";
-
-const Footer = () => {
+export default function Footer({ showExplore = true }: { showExplore?: boolean }) {
   return (
-    <div className="w-full bg-black text-white">
-      <motion.div
-        initial={{ opacity: 0, y: 40 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: "easeOut" }}
-        viewport={{ once: true }}
-        className="max-w-7xl mx-auto px-6 py-16"
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-12">
+    <footer className="w-full bg-[#142c24] text-white" style={{ fontFamily: "var(--font-geist-sans), Arial, sans-serif" }}>
+      <div className="mx-auto max-w-[1320px] px-6 pb-7 pt-12 sm:px-12">
+        <div className="flex flex-col justify-between gap-8 border-b border-white/15 pb-10 sm:flex-row sm:items-start">
           <div>
-            <h2 className="text-2xl font-bold tracking-wide">VEHIGO</h2>
-            <p className="mt-4 text-gray-400 text-sm leading-relaxed">
-              Book any vehicle - from bikes to trucks. Trusted owners.
-              Transparent pricing.
-            </p>
-            <div className="flex gap-4 mt-6">
-              {[FaFacebookF, FaInstagram, FaXTwitter, FaLinkedinIn].map(
-                (Icon, i) => (
-                  <motion.a
-                    key={i}
-                    whileHover={{ y: -3 }}
-                    href="#"
-                    className="w-10 h-10 flex items-center justify-center rounded-full border border-white/20 hover:bg-white hover:text-black transition"
-                  >
-                    <Icon size={18} />
-                  </motion.a>
-                ),
-              )}
-            </div>
+            <Link href="/" aria-label="Vehigo home" className="text-3xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300">vehigo<span className="text-[#cbe6a4]">.</span></Link>
+            <p className="mt-3 max-w-xs text-xs leading-7 text-[#b7ccc1]">For the everyday and the out of the ordinary.<br />Your next journey starts with a choice.</p>
           </div>
+          {showExplore && <nav aria-label="Footer navigation" className="flex flex-wrap gap-7 text-xs text-[#d3e3d9]">
+            <Link href="/#vehicle-categories" className="flex items-center gap-2 py-2 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300">Explore vehicles <ArrowUpRight size={14} aria-hidden="true" /></Link>
+            <Link href="/#how-it-works" className="flex items-center gap-2 py-2 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300">How it works <ArrowUpRight size={14} aria-hidden="true" /></Link>
+          </nav>}
         </div>
-        <div className="border-t border-white/10 mt-4">
-          <div className="max-w-7xl mx-auto px-6 py-6 flex flex-col sm:flex-row justify-between items-center text-xs text-gray-500 gap-4">
-            <p>© {new Date().getFullYear()} VEHIGO. All rights reserved.</p>
-          </div>
+        <div className="flex flex-col justify-between gap-3 pt-6 text-[10px] text-[#b7ccc1] sm:flex-row">
+          <p>© {new Date().getFullYear()} Vehigo. All rights reserved.</p>
+          <p>Life moves. Let’s go with it.</p>
         </div>
-      </motion.div>
-    </div>
+      </div>
+    </footer>
   );
-};
-
-export default Footer;
+}
