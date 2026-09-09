@@ -6,12 +6,14 @@ import { POST as submitReset } from "@/app/api/auth/reset-password/route";
 import { getResetOrigin, hashResetToken, sendPasswordReset } from "@/features/auth/server/password-reset";
 
 const mocks = vi.hoisted(() => ({
-  connect: vi.fn(), claim: vi.fn(), select: vi.fn(), update: vi.fn(), exists: vi.fn(), mail: vi.fn(),
+  connect: vi.fn(), claim: vi.fn(), select: vi.fn(), update: vi.fn(), exists: vi.fn(), mail: vi.fn(), mailConfig: vi.fn(),
   tasks: [] as Array<() => Promise<void>>,
 }));
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => { mocks.tasks.push(task); } }));
 vi.mock("@/lib/db", () => ({ default: mocks.connect }));
 vi.mock("@/lib/sendMail", () => ({ sendMail: mocks.mail }));
+// Recovery tests do not need SMTP credentials or a real mail configuration.
+vi.mock("@/lib/mail-config", () => ({ getMailConfig: mocks.mailConfig }));
 vi.mock("@/models/user.model", () => ({ default: { findOneAndUpdate: mocks.claim, updateOne: mocks.update, exists: mocks.exists } }));
 
 const request = (body: unknown) => new Request("https://attacker.example/api/auth/reset-password", { method: "POST", body: JSON.stringify(body) });
@@ -21,13 +23,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.tasks.length = 0;
   vi.stubEnv("AUTH_URL", "https://vehigo.example");
-  vi.stubEnv("SMTP_EMAIL", "mailer@example.com");
-  vi.stubEnv("SMTP_PASS", "test-only");
-  vi.stubEnv("BREVO_SMTP_LOGIN", "test@smtp-brevo.com");
-  vi.stubEnv("BREVO_SMTP_KEY", "xsmtpsib-test-only");
-  vi.stubEnv("BREVO_API_KEY", "");
-  vi.stubEnv("BREVO_SMTP_HOST", "smtp-relay.brevo.com");
-  vi.stubEnv("BREVO_SMTP_PORT", "587");
   mocks.claim.mockReturnValue({ select: mocks.select });
   mocks.select.mockResolvedValue({ _id: "user1", email: "rider@example.com" });
   mocks.update.mockResolvedValue({ modifiedCount: 1 });
@@ -109,7 +104,7 @@ describe("requesting password reset", () => {
   });
 
   it("reports unavailable mail configuration for every account", async () => {
-    vi.stubEnv("BREVO_SMTP_LOGIN", "");
+    mocks.mailConfig.mockImplementation(() => { throw new Error("Mail is not configured."); });
     expect((await requestReset(request({ email: "rider@example.com" }))).status).toBe(503);
     expect(mocks.tasks).toHaveLength(0);
   });

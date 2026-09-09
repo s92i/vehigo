@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/db", () => ({ default: async () => undefined }));
 vi.mock("@/lib/sendMail", () => ({ sendMail: mocks.mail }));
+vi.mock("@/lib/mail-config", () => ({ getMailConfig: vi.fn() }));
 vi.mock("@/models/user.model", () => ({ default: { findOneAndUpdate: mocks.claim, exists: mocks.exists, updateOne: mocks.update, findOne: mocks.find } }));
 vi.mock("next/server", async importOriginal => ({
   ...await importOriginal<typeof import("next/server")>(),
@@ -42,11 +43,6 @@ it.skipIf(process.env.RUN_PASSWORD_RESET_DB_TESTS !== "1")("completes recovery f
   mocks.find.mockImplementation(filter => User.findOne(filter));
   mocks.mail.mockResolvedValue(undefined);
   vi.stubEnv("AUTH_URL", "https://vehigo.example");
-  vi.stubEnv("BREVO_SMTP_HOST", "smtp-relay.brevo.com");
-  vi.stubEnv("BREVO_SMTP_PORT", "587");
-  vi.stubEnv("BREVO_SMTP_LOGIN", "test@smtp-brevo.com");
-  vi.stubEnv("BREVO_SMTP_KEY", "xsmtpsib-test-key");
-  vi.stubEnv("SMTP_EMAIL", "sender@example.com");
   const req = (path: string, body: unknown) => new NextRequest(`https://vehigo.example/api/auth/${path}`, { method: "POST", body: JSON.stringify(body) });
   const askForLink = async (email: string) => {
     const response = await requestReset(req("forgot-password", { email }));

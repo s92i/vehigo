@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getMailConfig } from "@/lib/mail-config";
 import { sendMail } from "@/lib/sendMail";
@@ -7,14 +8,24 @@ const mocks = vi.hoisted(() => ({ create: vi.fn(), send: vi.fn(), close: vi.fn()
 vi.mock("nodemailer", () => ({ default: { createTransport: mocks.create } }));
 vi.mock("node:dns/promises", () => ({ lookup: mocks.lookup }));
 
+// Ephemeral test data, generated locally for each run. No SMTP account or key
+// is stored in this file, and the mocked transport never opens a connection.
+const testCredentials = {
+  login: `${randomUUID()}@example.invalid`,
+  legacyKey: randomUUID(),
+  smtpKey: randomUUID(),
+  fallbackKey: randomUUID(),
+  unusedKey: randomUUID(),
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("BREVO_SMTP_HOST", "smtp-relay.brevo.com");
   vi.stubEnv("BREVO_SMTP_PORT", "587");
-  vi.stubEnv("BREVO_SMTP_LOGIN", "account@smtp-brevo.com");
+  vi.stubEnv("BREVO_SMTP_LOGIN", testCredentials.login);
   vi.stubEnv("BREVO_SMTP_KEY", "");
-  vi.stubEnv("BREVO_API_KEY", "xsmtpsib-test-key");
-  vi.stubEnv("SMTP_PASS", "old-gmail-password");
+  vi.stubEnv("BREVO_API_KEY", testCredentials.legacyKey);
+  vi.stubEnv("SMTP_PASS", testCredentials.unusedKey);
   vi.stubEnv("SMTP_EMAIL", "sender@example.com");
   mocks.create.mockReturnValue({ sendMail: mocks.send, close: mocks.close });
   mocks.lookup.mockResolvedValue({ address: "192.0.2.1", family: 4 });
@@ -29,7 +40,7 @@ describe("Brevo email delivery", () => {
     expect(mocks.create).toHaveBeenCalledWith({
       host: "192.0.2.1", port: 587, secure: false, requireTLS: true,
       tls: { servername: "smtp-relay.brevo.com" },
-      auth: { user: "account@smtp-brevo.com", pass: "xsmtpsib-test-key" },
+      auth: { user: testCredentials.login, pass: testCredentials.legacyKey },
       connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000,
     });
     expect(mocks.lookup).toHaveBeenCalledWith("smtp-relay.brevo.com");
@@ -46,14 +57,14 @@ describe("Brevo email delivery", () => {
   });
 
   it("prefers an explicitly named SMTP key over the legacy variable", () => {
-    vi.stubEnv("BREVO_SMTP_KEY", "xsmtpsib-explicit-key");
-    expect(getMailConfig().transport.auth.pass).toBe("xsmtpsib-explicit-key");
+    vi.stubEnv("BREVO_SMTP_KEY", testCredentials.smtpKey);
+    expect(getMailConfig().transport.auth.pass).toBe(testCredentials.smtpKey);
   });
 
   it("supports SMTP_PASS as a fallback when configured with a Brevo SMTP key", () => {
     vi.stubEnv("BREVO_API_KEY", "");
-    vi.stubEnv("SMTP_PASS", "xsmtpsib-fallback-key");
-    expect(getMailConfig().transport.auth.pass).toBe("xsmtpsib-fallback-key");
+    vi.stubEnv("SMTP_PASS", testCredentials.fallbackKey);
+    expect(getMailConfig().transport.auth.pass).toBe(testCredentials.fallbackKey);
   });
 
   it.each([["465", true, false], ["587", false, true], ["2525", false, true]])("uses the correct TLS mode on port %s", (port, secure, requireTLS) => {
@@ -72,7 +83,7 @@ describe("Brevo email delivery", () => {
     ["SMTP_EMAIL", "account@smtp-brevo.com"], ["SMTP_EMAIL", "bad\r\naddress@example.com"],
     ["BREVO_SMTP_HOST", "smtp.gmail.com"], ["BREVO_SMTP_PORT", "invalid"],
     ["BREVO_SMTP_PORT", "0"], ["BREVO_SMTP_PORT", "587.5"],
-    ["BREVO_API_KEY", "xkeysib-not-an-smtp-key"],
+    ["BREVO_API_KEY", `xkeysib-${randomUUID()}`],
   ])("rejects invalid %s configuration without connecting", async (key, value) => {
     vi.stubEnv(key, value);
     await expect(sendMail("rider@example.com", "Test", "Test")).rejects.toThrow();
