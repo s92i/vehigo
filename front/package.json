@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:password-reset": "vitest run tests/password-reset-api.test.tsx tests/password-reset-ui.test.tsx tests/password-reset-auth.test.tsx tests/password-reset-db.test.tsx tests/send-mail.test.tsx",
+    "test:mail": "vitest run tests/send-mail.test.tsx tests/password-reset-api.test.tsx",
     "test:socket": "vitest run tests/socket-connection.test.tsx tests/socket-server.test.tsx tests/geo-updater.test.tsx tests/user-presence.test.tsx",
     "test:video-kyc": "node --test tests/video-kyc-server.test.cjs && vitest run",
     "typecheck": "tsc --noEmit"

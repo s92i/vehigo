@@ -76,11 +76,16 @@ export async function POST(req: NextRequest) {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     if (user) {
-      user.name = name;
-      user.password = hashedPassword;
-      user.otp = otp;
-      user.otpExpiresAt = otpExpiresAt;
-      await user.save();
+      // A reset may verify the account while this registration request is
+      // hashing its password. Never overwrite a completed recovery.
+      user = await User.findOneAndUpdate(
+        { _id: user._id, isEmailVerified: { $ne: true } },
+        { $set: { name, password: hashedPassword, otp, otpExpiresAt } },
+        { returnDocument: "after", runValidators: true },
+      );
+      if (!user) {
+        return NextResponse.json({ message: "Email already exists" }, { status: 409 });
+      }
     } else {
       user = await User.create({
         name,

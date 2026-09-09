@@ -11,6 +11,10 @@ export interface IUser extends Document {
   name: string;
   email: string;
   password?: string;
+  sessionVersion?: number;
+  passwordResetTokenHash?: string;
+  passwordResetExpiresAt?: Date;
+  passwordResetRequestedAt?: Date;
   role: "user" | "partner" | "admin";
   isEmailVerified?: boolean;
   otp?: string;
@@ -62,6 +66,10 @@ const userSchema = new Schema<IUser>(
     password: {
       type: String,
     },
+    sessionVersion: { type: Number, default: 0 },
+    passwordResetTokenHash: { type: String, select: false, index: true, sparse: true },
+    passwordResetExpiresAt: { type: Date, select: false },
+    passwordResetRequestedAt: { type: Date, select: false },
     role: {
       type: String,
       default: "user",

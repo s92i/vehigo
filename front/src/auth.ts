@@ -56,6 +56,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           name: user.name,
           email: user.email,
           role: user.role,
+          sessionVersion: user.sessionVersion ?? 0,
         };
       },
     }),
@@ -90,6 +91,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         user.name = dbUser.name;
         user.email = dbUser.email;
         user.role = dbUser.role;
+        user.sessionVersion = dbUser.sessionVersion ?? 0;
       }
 
       return true;
@@ -100,21 +102,24 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.id = user.id;
         token.email = user.email;
         token.role = user.role;
+        token.sessionVersion = user.sessionVersion ?? 0;
       } else if (token.email) {
         await connectDb();
 
         const dbUser = await User.findOne({
           email: token.email.trim().toLowerCase(),
         })
-          .select("_id name email role")
+          .select("_id name email role sessionVersion")
           .lean();
 
-        if (dbUser) {
-          token.id = dbUser._id.toString();
-          token.name = dbUser.name;
-          token.email = dbUser.email;
-          token.role = dbUser.role;
+        if (!dbUser || (token.sessionVersion ?? 0) !== (dbUser.sessionVersion ?? 0)) {
+          return null;
         }
+
+        token.id = dbUser._id.toString();
+        token.name = dbUser.name;
+        token.email = dbUser.email;
+        token.role = dbUser.role;
       }
 
       return token;

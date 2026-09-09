@@ -5,6 +5,7 @@ import { CircleDashed, Eye, EyeOff, Lock, Mail, User, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { signIn, useSession } from "next-auth/react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   type FormEvent,
@@ -312,6 +313,11 @@ const AuthModal = ({ open, onClose }: propType) => {
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
+                  </div>
+                  <div className="text-right">
+                    <Link href="/forgot-password" onClick={onClose} className="text-sm font-medium text-gray-600 hover:text-black hover:underline">
+                      Forgot password?
+                    </Link>
                   </div>
                   {err && (
                     <p className="text-sm text-red-600" role="alert">

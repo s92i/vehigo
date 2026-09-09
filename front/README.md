@@ -11,6 +11,97 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 - `src/models`: Mongoose persistence models.
 - `src/lib`: shared infrastructure such as MongoDB, email, OAuth, and document storage.
 
+## Password reset
+
+Choose **Forgot password?** in the login dialog to request a reset email.
+Every existing account can use this flow: email/password accounts (including
+unfinished email verification), Google accounts, and all user, partner and
+admin roles. No previous password, provider or verification flag is required.
+Google-only accounts add a password while retaining Google sign-in.
+
+Consuming the emailed link proves mailbox ownership, sets the new password,
+marks the email verified, clears stale verification codes, and invalidates old
+sessions. Requesting a link alone changes neither the password nor verification
+status. Account roles, profile data and onboarding status are preserved. A
+concurrent signup retry cannot overwrite a completed password reset.
+
+Configure these server-only values in `front/.env.local` or the deployment
+environment (the mail credentials are shared with signup verification):
+
+```dotenv
+AUTH_URL=https://your-vehigo-domain.example
+BREVO_SMTP_HOST=smtp-relay.brevo.com
+BREVO_SMTP_PORT=587
+BREVO_SMTP_LOGIN=your-smtp-login@smtp-brevo.com
+BREVO_SMTP_KEY=your-brevo-smtp-key
+SMTP_EMAIL=your-verified-sender@example.com
+```
+
+Signup verification and password reset both use Brevo SMTP. Copy the login and
+SMTP key from **Brevo → Settings → SMTP & API → SMTP**. `SMTP_EMAIL` is the
+sender address verified in Brevo; it is separate from the SMTP login. Confirm
+that transactional sending is enabled for the Brevo account and authenticate
+the sender domain in Brevo.
+
+For compatibility, the SMTP key may also be stored in the existing
+`BREVO_API_KEY` variable or, as a final fallback, `SMTP_PASS`. The lookup order is
+`BREVO_SMTP_KEY`, `BREVO_API_KEY`, then `SMTP_PASS`. Despite the legacy variable
+name, use an **SMTP key**, not a Brevo REST API key or Gmail app password. Existing
+Brevo settings in `front/.env.local` work without renaming those variables.
+Next.js also loads `front/.env`; `.env.local` takes precedence when both define
+the same key. Restart the development server after changing credentials.
+
+The relay defaults to port 587 with required STARTTLS. Port 2525 also uses
+STARTTLS, and port 465 uses TLS from connection start. Connection timeouts are
+bounded, and delivery errors log only a safe error code and SMTP status.
+The relay hostname is resolved through the operating system to support local
+and VPN DNS settings; the original hostname remains the TLS server name for
+certificate verification. No relay IP address is hardcoded.
+`EAUTH` usually means an incorrect SMTP login/key; `EENVELOPE` or `EMESSAGE`
+requires checking the verified sender, recipient and Brevo transactional logs.
+SMTP acceptance does not guarantee inbox delivery; check Brevo's delivery logs
+for bounces or blocked sending. Run `npm run test:mail` for transport and reset
+request tests (no real emails are sent).
+
+Reference: [Brevo SMTP setup](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP).
+
+`AUTH_URL` (or `NEXTAUTH_URL`) must be the trusted public HTTPS app URL in
+production. Development defaults to `http://localhost:3000`; set `AUTH_URL` if
+using another port. Request headers never determine the email link destination.
+The existing `MONGODB_URI` and authentication secret are also required.
+
+Links expire after 30 minutes, are replaced by subsequent requests, and can be
+used only once. Only a SHA-256 hash of each random 256-bit token is stored. The
+secret travels in a URL fragment to keep it out of access logs and referrers.
+The new password follows the existing six-character minimum and is limited to
+72 UTF-8 bytes to prevent bcrypt truncation. Successful resets increment a
+session version, invalidating previous sessions on their next auth check.
+If automatic index creation is disabled, create the schema's sparse
+`passwordResetTokenHash_1` index during deployment. Existing accounts do not
+need a data migration; a missing session version is treated as zero.
+
+All valid email requests receive the same response. Next.js `after`
+performs account lookup and email delivery after the response to avoid exposing
+account existence through response timing. An atomic database cooldown limits
+delivery to one email per account per minute across app instances. Delivery
+failures are logged generically; a failed token is removed so the user can retry.
+This uses the Next.js server runtime; it cannot run as a static export.
+
+Run `npm run test:password-reset`, `npm run typecheck`, and `npm run lint` from
+`front`. The automated tests mock database/email transport. To verify delivery,
+request a link for a test account, open the email, reset the password,
+confirm the old password fails and the new one signs in, then reuse the link
+and confirm it is rejected.
+
+The optional `tests/password-reset-db.test.tsx` test exercises all account types
+and roles against real MongoDB, including unverified accounts, real credential
+sign-in after recovery, session invalidation, resends, concurrent requests,
+token consumption and expiry. Enable it with `RUN_PASSWORD_RESET_DB_TESTS=1`.
+It writes only a uniquely named temporary collection, removes that collection
+afterward, and mocks email delivery.
+
+Security reference: [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
+
 ## Partner onboarding
 
 Partner registration is an ordered eight-stage flow. The partner completes
