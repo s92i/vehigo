@@ -30,13 +30,15 @@ it.skipIf(process.env.RUN_NEARBY_DB_TESTS !== "1")("filters and ranks nearby veh
     const fixture = (model: string, longitude: number, driver: Record<string, unknown> = {}, vehicle: Record<string, unknown> = {}) => {
       const owner = new mongoose.Types.ObjectId();
       return {
-        driver: { _id: owner, role: "partner", isOnline: true, partnerStatus: "approved", videoKycStatus: "approved", location: { type: "Point", coordinates: [longitude, 36.3] }, email: "private@example.com", socketId: "private-socket", ...driver },
+        driver: { _id: owner, role: "partner", isOnline: true, acceptingTrips: true, availableUntil: new Date(Date.now() + 60000), locationMode: "manual", partnerStatus: "approved", videoKycStatus: "approved", location: { type: "Point", coordinates: [longitude, 36.3] }, email: "private@example.com", socketId: "private-socket", ...driver },
         vehicle: { _id: new mongoose.Types.ObjectId(), owner, type: "car", model, status: "approved", isActive: true, pricingCurrency: "USD", baseFare: 20, pricePerKm: 2, waitingCharge: 0, number: "PRIVATE-PLATE", rejectionReason: "private-review", ...vehicle },
       };
     };
     const fixtures = [
       fixture("Far Car", 6.62), fixture("Near Car", 6.61), fixture("Outside Radius", 6.8),
-      fixture("Offline", 6.601, { isOnline: false }),
+      fixture("Offline", 6.601, { acceptingTrips: false }),
+      fixture("Disconnected", 6.601, { availableUntil: new Date(0) }),
+      fixture("Stale GPS", 6.601, { locationMode: "live", locationUpdatedAt: new Date(0) }),
       fixture("Unapproved Partner", 6.601, { partnerStatus: "pending" }),
       fixture("Unverified Partner", 6.601, { videoKycStatus: "rejected" }),
       fixture("Wrong Role", 6.601, { role: "user" }),

@@ -18,6 +18,7 @@ const pointSchema = new Schema({
 
 // Only update presence on existing frontend-owned users; never create users here.
 const userSchema = new Schema({
+  role: { type: String, enum: ["user", "partner", "admin"] },
   socketId: { type: String, default: null },
   isOnline: { type: Boolean, default: false },
   location: { type: pointSchema, default: undefined },

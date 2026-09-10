@@ -7,6 +7,7 @@ import {
 } from "@/features/partner/partner-progress";
 import PricingForm from "@/features/partner/onboarding/components/PricingForm";
 import PartnerHome from "./PartnerHome";
+import PartnerOperations from "@/features/rides/components/PartnerOperations";
 import { useAppSelector } from "@/redux/store";
 import {
   BadgeCheck,
@@ -76,7 +77,7 @@ function StepLink({
   return <div className={className}>{children}</div>;
 }
 
-export default function PartnerDashboard() {
+export default function PartnerDashboard({ showOperations = false }: { showOperations?: boolean }) {
   const [pricingOpen, setPricingOpen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const userData = useAppSelector((state) => state.user.userData);
@@ -156,6 +157,7 @@ export default function PartnerDashboard() {
     <>
       <main className="min-h-screen bg-slate-100 px-4 pb-20 pt-28">
         <div className="mx-auto max-w-7xl space-y-8">
+          {showOperations && <PartnerOperations />}
           {ready && (
             <button
               type="button"

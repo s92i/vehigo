@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
-import { isVehicleType, PRICING_LIMITS } from "@/features/partner/onboarding/validation";
+import { isVehicleType } from "@/features/partner/onboarding/validation";
+import { approvedVehicleFilter, availablePartnerFilter } from "@/features/rides/policy";
 import { NEARBY_RADIUS_KM, NEARBY_VEHICLE_LIMIT, type NearbyVehicle } from "@/features/user/nearby-vehicles";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
@@ -45,10 +46,12 @@ export async function POST(request: Request) {
           distanceMultiplier: 0.001,
           maxDistance: NEARBY_RADIUS_KM * 1000,
           spherical: true,
-          query: { role: "partner", isOnline: true, partnerStatus: "approved", videoKycStatus: "approved" },
+          query: availablePartnerFilter(),
         },
       },
       { $project: { _id: 1, pickupDistanceKm: 1 } },
+      { $lookup: { from: "rides", localField: "_id", foreignField: "partner", pipeline: [{ $match: { status: "accepted" } }, { $limit: 1 }, { $project: { _id: 1 } }], as: "activeRides" } },
+      { $match: { "activeRides.0": { $exists: false } } },
       {
         $lookup: {
           from: Vehicle.collection.name,
@@ -58,12 +61,7 @@ export async function POST(request: Request) {
             {
               $match: {
                 type: vehicleType,
-                status: "approved",
-                isActive: true,
-                pricingCurrency: "USD",
-                baseFare: { $gte: PRICING_LIMITS.baseFare.min, $lte: PRICING_LIMITS.baseFare.max },
-                pricePerKm: { $gte: PRICING_LIMITS.pricePerKm.min, $lte: PRICING_LIMITS.pricePerKm.max },
-                waitingCharge: { $gte: PRICING_LIMITS.waitingCharge.min, $lte: PRICING_LIMITS.waitingCharge.max },
+                ...approvedVehicleFilter,
               },
             },
             { $project: { _id: 1, type: 1, model: 1, baseFare: 1, pricePerKm: 1, waitingCharge: 1, pricingCurrency: 1 } },

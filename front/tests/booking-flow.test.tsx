@@ -79,7 +79,7 @@ describe("booking and results continuity", () => {
   });
   it("shows the selected category on results without another vehicle picker", async () => {
     mocks.query = validQuery;
-    vi.stubGlobal("fetch", vi.fn().mockImplementation(async (url: string) => ({ ok: true, json: async () => url.startsWith("/api") ? { vehicles: [] } : { code: "Ok", routes: [{ distance: 70000, duration: 3800, geometry: { coordinates: [[6.6, 36.3], [6.8, 36.7]] } }] } })));
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async (url: string) => ({ ok: true, json: async () => url === "/api/rides" ? { rides: [] } : url.startsWith("/api") ? { vehicles: [] } : { code: "Ok", routes: [{ distance: 70000, duration: 3800, geometry: { coordinates: [[6.6, 36.3], [6.8, 36.7]] } }] } })));
     render(<SearchPage />);
     expect(screen.getByRole("heading", { name: "Car options" })).toBeTruthy();
     expect(screen.queryByRole("radio")).toBeNull();
@@ -92,6 +92,7 @@ describe("booking and results continuity", () => {
     let resolveRoute!: (response: unknown) => void;
     let routeAttempts = 0;
     const fetch = vi.fn().mockImplementation((url: string) => {
+      if (url === "/api/rides") return Promise.resolve({ ok: true, json: async () => ({ rides: [] }) });
       if (url === "/api/vehicles/nearby") return Promise.resolve({ ok: true, json: async () => ({ vehicles: [
         { id: "car", type: "car", model: "Nearby Car", baseFare: 20, pricePerKm: 2, waitingCharge: 0, currency: "USD", pickupDistanceKm: 1 },
       ] }) });

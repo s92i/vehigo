@@ -11,7 +11,7 @@ describe("user persistence", () => {
     await presence.setOnline("user-1", "socket-1");
     expect(userModel.updateOne).toHaveBeenLastCalledWith({ _id: "user-1" }, { $set: { isOnline: true, socketId: "socket-1" } }, { runValidators: true });
     await presence.updateLocation("user-1", [78.532, 25.431]);
-    expect(userModel.updateOne).toHaveBeenLastCalledWith({ _id: "user-1" }, { $set: { location: { type: "Point", coordinates: [78.532, 25.431] } } }, { runValidators: true });
+    expect(userModel.updateOne).toHaveBeenLastCalledWith({ _id: "user-1", role: { $ne: "partner" } }, { $set: { location: { type: "Point", coordinates: [78.532, 25.431] } } }, { runValidators: true });
     await presence.setOffline("user-1", "socket-1");
     expect(userModel.updateOne).toHaveBeenLastCalledWith({ _id: "user-1", socketId: "socket-1" }, { $set: { isOnline: false, socketId: null } });
     userModel.updateOne.mockResolvedValueOnce({ matchedCount: 0 });

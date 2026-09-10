@@ -29,6 +29,11 @@ export interface IUser extends Document {
     coordinates: [number, number];
   };
   isOnline: boolean;
+  acceptingTrips: boolean;
+  availableUntil?: Date;
+  locationMode: "live" | "manual";
+  locationLabel?: string;
+  locationUpdatedAt?: Date;
   videoKycStatus: VideoKycStatus;
   videoKycRoomId?: string;
   videoKycRejectionReason?: string;
@@ -138,6 +143,11 @@ const userSchema = new Schema<IUser>(
       default: false,
       index: true,
     },
+    acceptingTrips: { type: Boolean, default: false },
+    availableUntil: Date,
+    locationMode: { type: String, enum: ["live", "manual"], default: "live" },
+    locationLabel: { type: String, maxlength: 300 },
+    locationUpdatedAt: Date,
   },
   { timestamps: true },
 );

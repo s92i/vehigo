@@ -54,7 +54,7 @@ describe("vehicle search results", () => {
     expect(await screen.findByText("$115.00")).toBeTruthy();
     expect(screen.getByText("$190.00")).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 3 }).map(node => node.textContent)).toEqual(["Economy Car", "City Car"]);
-    expect(screen.getByText(/no vehicle has been reserved/)).toBeTruthy();
+    expect(screen.getByText(/a vehicle is assigned when a partner accepts/)).toBeTruthy();
     expect(screen.getByText("Online · 1.2 km from pickup")).toBeTruthy();
   });
   it("posts pickup coordinates and refreshes current availability", async () => {

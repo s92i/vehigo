@@ -1,0 +1,44 @@
+import { Schema, model, models, type Model, type Types } from "mongoose";
+import type { VehicleType } from "@/features/partner/onboarding/validation";
+
+export interface IRide {
+  _id: Types.ObjectId;
+  rider: Types.ObjectId;
+  partner?: Types.ObjectId;
+  requestKey: string;
+  vehicleType: VehicleType;
+  pickup: { type: "Point"; coordinates: [number, number] };
+  pickupLabel: string;
+  drop: { type: "Point"; coordinates: [number, number] };
+  dropLabel: string;
+  contact: string;
+  distanceKm: number;
+  status: "pending" | "accepted" | "completed" | "cancelled" | "expired";
+  expiresAt: Date;
+  createdAt: Date;
+  vehicleModel?: string;
+  vehicleNumber?: string;
+  partnerName?: string;
+  estimatedFare?: number;
+  waitingCharge?: number;
+}
+const point = new Schema({ type: { type: String, enum: ["Point"], default: "Point" }, coordinates: { type: [Number], required: true } }, { _id: false });
+const schema = new Schema<IRide>({
+  rider: { type: Schema.Types.ObjectId, required: true, ref: "User" },
+  partner: { type: Schema.Types.ObjectId, ref: "User" },
+  requestKey: { type: String, required: true },
+  vehicleType: { type: String, enum: ["bike", "auto", "car", "loading", "truck"], required: true },
+  pickup: { type: point, required: true }, pickupLabel: { type: String, required: true, maxlength: 300 },
+  drop: { type: point, required: true }, dropLabel: { type: String, required: true, maxlength: 300 },
+  contact: { type: String, required: true }, distanceKm: { type: Number, required: true, min: 0 },
+  status: { type: String, enum: ["pending", "accepted", "completed", "cancelled", "expired"], default: "pending" },
+  expiresAt: { type: Date, required: true },
+  vehicleModel: String, vehicleNumber: String, partnerName: String, estimatedFare: Number, waitingCharge: Number,
+}, { timestamps: true });
+schema.index({ pickup: "2dsphere", vehicleType: 1, status: 1 });
+schema.index({ rider: 1, requestKey: 1 }, { unique: true });
+// Database constraints arbitrate simultaneous clicks, tabs and server instances.
+schema.index({ rider: 1 }, { unique: true, partialFilterExpression: { status: { $in: ["pending", "accepted"] } }, name: "one_active_ride_per_rider" });
+schema.index({ partner: 1 }, { unique: true, partialFilterExpression: { status: "accepted" }, name: "one_active_ride_per_partner" });
+schema.index({ rider: 1, createdAt: -1 });
+export default (models.Ride as Model<IRide>) || model<IRide>("Ride", schema);

@@ -8,6 +8,7 @@ import type { UserProfile } from "@/redux/userSlice";
 import type { PricingDetailsResponse } from "@/features/partner/onboarding/types";
 import VehicleIcon from "@/features/user/components/VehicleIcon";
 import PricingForm from "@/features/partner/onboarding/components/PricingForm";
+import PartnerOperations from "@/features/rides/components/PartnerOperations";
 import styles from "./partner-home.module.css";
 
 const currencyFormatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -49,19 +50,7 @@ export default function PartnerHome({ user, onViewOnboarding }: {
           <span className={styles.verified}><BadgeCheck size={17} /> Verified partner</span>
         </header>
 
-        <section className={styles.hero} aria-labelledby="partner-ready-title">
-          <div className={styles.heroCopy}>
-            <span className={styles.heroLabel}><span /> ONBOARDING COMPLETE</span>
-            <h2 id="partner-ready-title">You’re all set.<br /><span>Make your next move.</span></h2>
-            <p>Every check is complete. Manage your vehicle, keep your fares up to date, and take care of the details from here.</p>
-            <a href="#partner-vehicle" className={styles.primary}>View my vehicle <ArrowUpRight size={18} /></a>
-          </div>
-          <div className={styles.heroArt} aria-hidden="true">
-            <div className={styles.orbit}><div className={styles.orbitInner}><ShieldCheck size={64} strokeWidth={1.3} /></div></div>
-            <span className={styles.artBadge}><Check size={15} /> Ready for the road</span>
-            <span className={styles.artCaption}>VERIFIED. APPROVED. ALL YOURS.</span>
-          </div>
-        </section>
+        <PartnerOperations />
 
         <div className={styles.workspace}>
           <section id="partner-vehicle" className={styles.card} aria-labelledby="vehicle-title">

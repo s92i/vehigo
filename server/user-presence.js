@@ -19,11 +19,13 @@ export function createUserPresenceStore(userModel = User) {
     },
     async updateLocation(userId, coordinates) {
       const result = await userModel.updateOne(
-        { _id: userId },
+        // Partner location is owned by the authenticated availability API.
+        // Older tabs must not overwrite an explicitly selected area.
+        { _id: userId, role: { $ne: "partner" } },
         { $set: { location: { type: "Point", coordinates } } },
         { runValidators: true },
       );
-      if (!result.matchedCount) throw new Error("User no longer exists.");
+      if (!result.matchedCount) throw new Error("Use partner location settings, or sign in again.");
     },
     async initialize() {
       // A single socket-server process owns presence. Previous sockets cannot

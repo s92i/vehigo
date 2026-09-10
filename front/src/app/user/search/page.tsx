@@ -10,6 +10,7 @@ import { formatDuration, parseDrivingRoute, type Coordinates, type RouteState } 
 import FlowSteps from "@/features/user/components/FlowSteps";
 import VehicleIcon from "@/features/user/components/VehicleIcon";
 import VehicleResults from "@/features/user/components/VehicleResults";
+import RiderRequest from "@/features/rides/components/RiderRequest";
 import { NEARBY_RADIUS_KM } from "@/features/user/nearby-vehicles";
 import styles from "@/features/user/components/search.module.css";
 
@@ -75,6 +76,7 @@ function TripSearch({ trip }: { trip: ValidTrip }) {
           {routeState.status === "error" ? <div className={styles.routeError} role="alert"><div className={styles.emptyIcon}><Route size={24} /></div><h2>Let’s get your route back</h2><p>{routeState.message}</p><button className={styles.secondary} onClick={retryRoute}>Retry route</button><Link href={editHref} className={styles.inlineLink}>Edit locations</Link></div>
             : routeState.status === "loading" ? <div className={styles.routeError} role="status"><LoaderCircle size={24} className={styles.spinner} /><h2>Mapping your journey</h2><p>Calculating the road distance so your fare estimates are based on the actual route.</p></div>
             : null}
+          <RiderRequest trip={trip} routeReady={!!route} />
           <VehicleResults type={trip.vehicle} pickupPosition={trip.pickup.position} distanceKm={route?.distanceKm} editHref={editHref} />
         </div>
         <aside className={styles.summary} aria-label="Trip summary">

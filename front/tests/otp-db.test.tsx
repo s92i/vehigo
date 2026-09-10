@@ -87,7 +87,7 @@ it.skipIf(process.env.RUN_OTP_DB_TESTS !== "1")("verifies complete signup/login/
       await Challenge.create({ _id: id, purpose, channel: "whatsapp", email: input.email, destination: input.phone,
         codeHash: hashOtp(id, "123456"), ready: true, consumed: false, attempts: 0,
         sentAt: new Date(Date.now() - 61_000), expiresAt: new Date(Date.now() + 600_000), deleteAt: new Date(Date.now() + 86400_000) });
-      await Challenge.collection.updateOne({ _id: id }, { $set: { channel: "sms" } });
+      await Challenge.db.collection<{ _id: string; channel: string }>(Challenge.collection.name).updateOne({ _id: id }, { $set: { channel: "sms" } });
       const deliveries = mocks.whatsapp.mock.calls.length;
       expect(await authenticateOtp({ challengeId: id, otp: "123456" })).toBeNull();
       await expect(resendOtp({ challengeId: id })).rejects.toMatchObject({ status: 400 });

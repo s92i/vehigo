@@ -23,7 +23,6 @@ import { useEffect, useRef, useState } from "react";
 import { setUserData } from "@/redux/userSlice";
 import { useAppDispatch, useAppSelector } from "@/redux/store";
 import AuthModal from "@/features/auth/components/AuthModal";
-import { isPartnerReady } from "@/features/partner/partner-progress";
 
 const NAV_ITEMS = [
   { label: "Home", href: "/" },
@@ -46,11 +45,7 @@ const Nav = () => {
   const displayName = userData?.name?.trim() || "Account";
   const userInitial = displayName.charAt(0).toUpperCase();
   const role = userData?.role ?? "user";
-  const navItems = role === "partner"
-    ? userData && isPartnerReady(userData)
-      ? [{ label: "Home", href: "/" }, { label: "My vehicle", href: "/#partner-vehicle" }, { label: "Account", href: "/#partner-account" }]
-      : [{ label: "Home", href: "/" }]
-    : NAV_ITEMS;
+  const navItems = role === "partner" ? [] : NAV_ITEMS;
 
   const roleDetails = {
     user: {
@@ -60,7 +55,7 @@ const Nav = () => {
     },
     partner: {
       label: "Partner",
-      description: "Your fleet, all in one place",
+      description: "Your trips, location and vehicle",
       badge: "bg-amber-300/10 text-amber-100 ring-amber-200/20",
     },
     admin: {
@@ -84,12 +79,12 @@ const Nav = () => {
         ? [
             {
               label: "Partner dashboard",
-              description: "Manage your fleet",
-              href: "/",
+              description: "Trip requests, location and availability",
+              href: "/partner/dashboard",
               icon: LayoutDashboard,
             },
           ]
-        : [];
+        : [{ label: "My trips", description: "View your requests and current trip", href: "/user/trips", icon: Car }];
 
   useEffect(() => {
     if (!openPanel) {
@@ -189,7 +184,7 @@ const Nav = () => {
             <span className="text-base font-semibold tracking-tight">vehigo<span className="text-emerald-300">.</span></span>
           </Link>
 
-          <nav
+          {navItems.length > 0 && <nav
             aria-label="Primary navigation"
             className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.04] p-1 md:flex"
           >
@@ -220,7 +215,7 @@ const Nav = () => {
                 </Link>
               );
             })}
-          </nav>
+          </nav>}
 
           <div className="relative z-10 ml-auto flex items-center gap-2">
             {!userData ? (
@@ -250,11 +245,10 @@ const Nav = () => {
                 aria-haspopup="menu"
               >
                 {userInitial || <UserRound size={19} />}
-                <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-black bg-emerald-400" />
               </motion.button>
             )}
 
-            <motion.button
+            {navItems.length > 0 && <motion.button
               type="button"
               whileTap={{ scale: 0.92 }}
               onClick={() => togglePanel("navigation")}
@@ -279,7 +273,7 @@ const Nav = () => {
                   )}
                 </motion.span>
               </AnimatePresence>
-            </motion.button>
+            </motion.button>}
           </div>
         </div>
 
@@ -346,7 +340,6 @@ const Nav = () => {
                 <div className="relative flex items-start gap-3.5">
                   <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-white to-white/70 text-lg font-bold text-black shadow-[0_8px_30px_rgba(255,255,255,0.12)]">
                     {userInitial || <UserRound size={20} />}
-                    <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-[3px] border-[#0b0b0d] bg-emerald-400" />
                   </div>
                   <div className="min-w-0 flex-1 pt-0.5">
                     <div className="flex items-start justify-between gap-2">

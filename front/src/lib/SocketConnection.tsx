@@ -81,7 +81,8 @@ export default function SocketConnection() {
     };
   }, [status, userId]);
 
-  return confirmed && confirmed.userId === userId
+  // Partners explicitly control location sharing in their availability settings.
+  return session?.user?.role !== "partner" && confirmed && confirmed.userId === userId
     ? <GeoUpdater key={`${confirmed.userId}:${confirmed.socketId}`} userId={confirmed.userId} socketId={confirmed.socketId} />
     : null;
 }

@@ -9,6 +9,7 @@ import type { PricingDetailsResponse } from "@/features/partner/onboarding/types
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("axios", () => ({ default: { get: mocks.get } }));
+vi.mock("@/features/rides/components/PartnerOperations", () => ({ default: () => <section aria-label="Partner operations" /> }));
 vi.mock("@/features/partner/onboarding/components/PricingForm", () => ({ default: ({ open }: { open: boolean }) => open ? <div role="dialog" aria-label="Vehicle pricing" /> : null }));
 
 const partner: UserProfile = {

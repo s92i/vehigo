@@ -312,6 +312,52 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Trip requests and partner availability
+
+Partners use `/partner/dashboard` to choose GPS or their current area and go
+online. An approved listing and a socket connection alone do not enable matching.
+GPS refreshes every 30 seconds; manual locations stay fixed until updated. A
+15-second heartbeat renews a 60-second availability lease. GPS older than two
+minutes is excluded. Keep the dashboard open to receive requests.
+
+Riders review their route and explicitly select **Request trip**. The server
+validates the draft, verifies the driving distance, and stores a request for ten
+minutes. Search-only trips from earlier versions have no saved request and must
+be submitted. `/user/trips` restores the latest request after navigation.
+
+The nearby listings endpoint and partner inbox share the same approval,
+availability and fare rules. Pickup matching uses a 10 km radius and vehicle
+type; busy partners are excluded. The inbox uses MongoDB's geospatial index and
+returns at most 50 requests. Polling every five seconds provides in-app alerts,
+with optional browser notifications while the dashboard is open. This does not
+provide background push, SMS, or notifications after the dashboard closes.
+
+Ride creation is idempotent per rider/request key. Unique partial indexes allow
+only one active request per rider and one accepted ride per partner; atomic
+updates arbitrate acceptance, cancellation and completion. Contact details are
+returned only to the assigned partner. Fare estimates are computed from verified
+distance and snapshotted vehicle pricing at acceptance. The rider can cancel;
+no payment is collected by this flow.
+
+The `Ride` model creates its geospatial, history and concurrency indexes before
+the first request is created or accepted. The database account must be allowed to
+create indexes. If automatic index creation is disabled in a deployment, create
+the indexes declared in `src/models/ride.model.ts` before enabling ride traffic.
+Restart both app and socket processes after deploying the schema changes. Existing
+partners default to offline until they explicitly enable availability.
+
+When an approved partner goes online, approved and configured legacy listings
+with the old `INR` marker are normalized to the application's USD pricing format.
+This repairs metadata left behind by the USD rollout; fare amounts, review state,
+and timestamps stay unchanged. Other currencies and unapproved or incomplete
+listings are not migrated. Availability errors identify the specific blocker.
+
+Validation: `npm exec vitest run` and `npm run typecheck`. To exercise real MongoDB
+matching and acceptance, set `RUN_RIDES_DB_TESTS=1`; that test uses and removes a
+unique `codex_rides_check_*` database on the configured server. Set
+`RUN_NEARBY_DB_TESTS=1` for the nearby-listing database tests, which use unique
+temporary collections. Neither test changes application accounts or trips.
+
 ## Tigris document storage
 
 Partner documents are stored privately in Tigris and streamed through an

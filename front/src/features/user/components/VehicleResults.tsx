@@ -66,7 +66,7 @@ function NearbyResults({ type, pickupPosition, distanceKm, editHref }: Props) {
           <div className={styles.vehicleCardTop}><VehicleIcon type={type} size={26} /><div><h3>{vehicle.model}</h3><p>Online · {vehicle.pickupDistanceKm < 0.1 ? "Less than 0.1" : vehicle.pickupDistanceKm.toFixed(1)} km from pickup</p></div><div className={styles.price}>{fareDistanceKm === undefined ? <>Fare pending<small>Route needed</small></> : <>{money(vehicle.baseFare + vehicle.pricePerKm * fareDistanceKm)}<small>Estimated · USD</small></>}</div></div>
           <details><summary>Fare details</summary><p>Base fare: {money(vehicle.baseFare)}<br />{fareDistanceKm === undefined ? <>Distance rate: {money(vehicle.pricePerKm)}/km</> : <>Distance: {fareDistanceKm.toFixed(1)} km × {money(vehicle.pricePerKm)}/km</>}<br />Waiting: {money(vehicle.waitingCharge)}/min, if applicable.</p><p>Estimate excludes waiting and any additional charges.</p></details>
         </article>)}
-        <p className={styles.summaryNote}>Showing up to {NEARBY_VEHICLE_LIMIT} closest matching vehicles within {NEARBY_RADIUS_KM} km{fareDistanceKm === undefined ? "." : ", sorted by estimated fare."} Pickup distances are straight-line estimates. Online status can change. Online ride requests aren’t available yet; no vehicle has been reserved.</p>
+        <p className={styles.summaryNote}>Showing up to {NEARBY_VEHICLE_LIMIT} closest matching vehicles within {NEARBY_RADIUS_KM} km{fareDistanceKm === undefined ? "." : ", sorted by estimated fare."} Pickup distances are straight-line estimates. Availability can change. Use Request trip above to notify matching partners; a vehicle is assigned when a partner accepts.</p>
       </>}
   </section>;
 }
