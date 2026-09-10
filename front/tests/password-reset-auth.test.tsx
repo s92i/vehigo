@@ -27,6 +27,16 @@ beforeEach(() => {
 });
 
 describe("authentication after password reset", () => {
+  it("rejects a Google identity without a verified email claim", async () => {
+    const callback = mocks.config!.callbacks!.signIn!;
+    expect(await callback({ user: { email: account.email }, account: { provider: "google" }, profile: { email_verified: false } } as Parameters<typeof callback>[0])).toBe(false);
+    expect(mocks.find).not.toHaveBeenCalled();
+  });
+  it("does not auto-link Google to a phone account with an unverified email", async () => {
+    mocks.find.mockResolvedValue({ ...account, isEmailVerified: false, verifiedPhoneNumber: "+4915123456789" });
+    const callback = mocks.config!.callbacks!.signIn!;
+    expect(await callback({ user: { email: account.email }, account: { provider: "google" }, profile: { email_verified: true } } as Parameters<typeof callback>[0])).toBe(false);
+  });
   it("rejects sessions issued before the password changed", async () => {
     expect(await jwt({ email: account.email, sessionVersion: 0 })).toBeNull();
   });
@@ -47,11 +57,11 @@ describe("authentication after password reset", () => {
     mocks.find.mockReturnValue({ select: () => ({ lean: async () => null }) });
     expect(await jwt({ email: account.email, sessionVersion: 1 })).toBeNull();
   });
-  it("accepts only the new password and propagates the current version at login", async () => {
+  it("requires OTP even after a password reset", async () => {
     mocks.find.mockResolvedValue({ ...account, password: await bcrypt.hash("new password", 10) });
     const credentials = mocks.config!.providers[0] as unknown as { authorize: (credentials: object) => Promise<unknown> };
     expect(await credentials.authorize({ email: account.email, password: "old password" })).toBeNull();
-    expect(await credentials.authorize({ email: " RIDER@Example.com ", password: "new password" })).toMatchObject({ id: "user1", sessionVersion: 1 });
+    expect(await credentials.authorize({ email: " RIDER@Example.com ", password: "new password" })).toBeNull();
   });
 
   it("continues using the same account for Google sign-in after a password is added", async () => {
@@ -60,7 +70,7 @@ describe("authentication after password reset", () => {
     mocks.find.mockResolvedValue(stored);
     const user = { id: "google-provider-id", email: account.email, role: "user" };
     const callback = mocks.config!.callbacks!.signIn!;
-    expect(await callback({ user, account: { provider: "google" } } as Parameters<typeof callback>[0])).toBe(true);
+    expect(await callback({ user, account: { provider: "google" }, profile: { email_verified: true } } as Parameters<typeof callback>[0])).toBe(true);
     expect(user.id).toBe("user1");
     expect(stored.password).toBe(password);
   });

@@ -17,6 +17,8 @@ export interface IUser extends Document {
   passwordResetRequestedAt?: Date;
   role: "user" | "partner" | "admin";
   isEmailVerified?: boolean;
+  verifiedPhoneNumber?: string;
+  preferredOtpChannel?: "email" | "whatsapp";
   otp?: string;
   otpExpiresAt?: Date;
   partnerOnboardingSteps: number;
@@ -90,6 +92,9 @@ const userSchema = new Schema<IUser>(
       match: /^\+[1-9]\d{7,14}$/,
       trim: true,
     },
+    // Authentication uses this verified destination, not editable payout details.
+    verifiedPhoneNumber: { type: String, match: /^\+[1-9]\d{7,14}$/ },
+    preferredOtpChannel: { type: String, enum: ["email", "whatsapp"] },
     partnerStatus: {
       type: String,
       enum: ["pending", "approved", "rejected"],

@@ -11,6 +11,7 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   useEffect,
+  useCallback,
   useId,
   useState,
 } from "react";
@@ -21,12 +22,29 @@ type propType = {
 };
 
 type stepType = "login" | "signup" | "otp";
-type authAction = "google" | "login" | "signup" | "verify";
+type authAction = "google" | "login" | "signup" | "verify" | "resend";
+
+type Challenge = {
+  challengeId: string;
+  channel: "email" | "whatsapp";
+  destination: string;
+  expiresAt: string;
+  resendAt: string;
+};
 
 const AuthModal = ({ open, onClose }: propType) => {
   const { update: updateSession } = useSession();
   const router = useRouter();
   const [step, setStep] = useState<stepType>("login");
+  const [channel, setChannel] = useState<"email" | "whatsapp">("email");
+  const [loginChannel, setLoginChannel] = useState<"auto" | "email" | "whatsapp">(
+    "auto",
+  );
+  const [phone, setPhone] = useState("");
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const [purpose, setPurpose] = useState<"login" | "signup">("login");
+  const [seconds, setSeconds] = useState(0);
+  const [expired, setExpired] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -38,6 +56,15 @@ const AuthModal = ({ open, onClose }: propType) => {
   const titleId = useId();
   const loading = pendingAction !== null;
 
+  const closeDialog = useCallback(() => {
+    setPassword("");
+    setOtp(["", "", "", "", "", ""]);
+    setChallenge(null);
+    setStep("login");
+    setErr("");
+    onClose();
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) {
       return;
@@ -45,7 +72,7 @@ const AuthModal = ({ open, onClose }: propType) => {
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !loading) {
-        onClose();
+        closeDialog();
       }
     };
 
@@ -54,7 +81,31 @@ const AuthModal = ({ open, onClose }: propType) => {
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [loading, open, onClose]);
+  }, [loading, open, closeDialog]);
+
+  useEffect(() => {
+    if (!challenge) return;
+    const tick = () => {
+      setSeconds(
+        Math.max(
+          0,
+          Math.ceil((Date.parse(challenge.resendAt) - Date.now()) / 1000),
+        ),
+      );
+      setExpired(Date.parse(challenge.expiresAt) <= Date.now());
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [challenge]);
+
+  const acceptChallenge = (data: Challenge, action: "signup" | "login") => {
+    setChallenge(data);
+    setPurpose(action);
+    setPassword("");
+    setOtp(["", "", "", "", "", ""]);
+    switchStep("otp");
+  };
 
   const switchStep = (nextStep: stepType) => {
     setErr("");
@@ -75,14 +126,14 @@ const AuthModal = ({ open, onClose }: propType) => {
     setPendingAction("signup");
 
     try {
-      await axios.post("/api/auth/register", {
+      const { data } = await axios.post<Challenge>("/api/auth/register", {
         name,
         email: email.trim().toLowerCase(),
         password,
+        channel,
+        ...(channel !== "email" ? { phone } : {}),
       });
-
-      setOtp(["", "", "", "", "", ""]);
-      switchStep("otp");
+      acceptChallenge(data, "signup");
     } catch (error: unknown) {
       const message =
         axios.isAxiosError(error) &&
@@ -96,7 +147,7 @@ const AuthModal = ({ open, onClose }: propType) => {
     }
   };
 
-  const handleVerifyEmail = async (event: FormEvent<HTMLFormElement>) => {
+  const handleVerifyOtp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErr("");
 
@@ -110,20 +161,26 @@ const AuthModal = ({ open, onClose }: propType) => {
     setPendingAction("verify");
 
     try {
-      await axios.post("/api/auth/verify-email", {
-        email: email.trim().toLowerCase(),
+      const result = await signIn("credentials", {
+        challengeId: challenge?.challengeId,
         otp: verificationCode,
+        redirect: false,
       });
-
-      setOtp(["", "", "", "", "", ""]);
-      setPassword("");
-      switchStep("login");
+      if (!result?.ok || result.error) {
+        setErr(
+          "Invalid, expired or already used code. After five attempts, start again.",
+        );
+        return;
+      }
+      await updateSession();
+      closeDialog();
+      router.refresh();
     } catch (error: unknown) {
       const message =
         axios.isAxiosError(error) &&
         typeof error.response?.data?.message === "string"
           ? error.response.data.message
-          : "Unable to verify your email. Please try again.";
+          : "Unable to verify your code. Please try again.";
 
       setErr(message);
     } finally {
@@ -143,27 +200,51 @@ const AuthModal = ({ open, onClose }: propType) => {
     setPendingAction("login");
 
     try {
-      const result = await signIn("credentials", {
+      const { data } = await axios.post<Challenge>("/api/auth/login-otp", {
         email: email.trim().toLowerCase(),
         password,
-        redirect: false,
+        channel: loginChannel,
       });
+      acceptChallenge(data, "login");
+    } catch (error: unknown) {
+      setErr(
+        axios.isAxiosError(error) &&
+          typeof error.response?.data?.message === "string"
+          ? error.response.data.message
+          : "Unable to sign in right now. Please try again.",
+      );
+    } finally {
+      setPendingAction(null);
+    }
+  };
 
-      if (result.error === "CredentialsSignin") {
-        setErr("Invalid email or password.");
-        return;
+  const handleResend = async () => {
+    if (!challenge || loading || seconds > 0) return;
+    setErr("");
+    setPendingAction("resend");
+    try {
+      const { data } = await axios.post<Challenge>("/api/auth/resend-otp", {
+        challengeId: challenge.challengeId,
+      });
+      acceptChallenge(data, purpose);
+    } catch (error: unknown) {
+      setErr(
+        axios.isAxiosError(error) &&
+          typeof error.response?.data?.message === "string"
+          ? error.response.data.message
+          : "Unable to resend your code. Please try again.",
+      );
+      if (
+        axios.isAxiosError(error) &&
+        typeof error.response?.data?.retryAfter === "number"
+      ) {
+        setChallenge({
+          ...challenge,
+          resendAt: new Date(
+            Date.now() + error.response.data.retryAfter * 1000,
+          ).toISOString(),
+        });
       }
-
-      if (!result.ok || result.error) {
-        setErr("Unable to sign in right now. Please try again.");
-        return;
-      }
-
-      await updateSession();
-      onClose();
-      router.refresh();
-    } catch {
-      setErr("Unable to sign in right now. Please try again.");
     } finally {
       setPendingAction(null);
     }
@@ -182,6 +263,11 @@ const AuthModal = ({ open, onClose }: propType) => {
   };
 
   const handleChangeOtp = (index: number, value: string) => {
+    if (/^\d{6}$/.test(value)) {
+      setOtp(value.split(""));
+      document.getElementById("otp-5")?.focus();
+      return;
+    }
     if (!/^[0-9]?$/.test(value)) return;
     const updated = [...otp];
     updated[index] = value;
@@ -206,7 +292,7 @@ const AuthModal = ({ open, onClose }: propType) => {
           className="fixed inset-0 z-90 flex items-center justify-center bg-black/80 px-4 backdrop-blur-md"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !loading) {
-              onClose();
+              closeDialog();
             }
           }}
         >
@@ -215,7 +301,7 @@ const AuthModal = ({ open, onClose }: propType) => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.35, ease: "easeOut" }}
             exit={{ opacity: 0, scale: 0.95, y: 40 }}
-            className="relative w-full max-w-md rounded-3xl border border-black/10 bg-white p-6 text-black shadow-[0_40px_100px_rgba(0,0,0,0.35)] sm:p-8"
+            className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-black/10 bg-white p-6 text-black shadow-[0_40px_100px_rgba(0,0,0,0.35)] sm:p-8"
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -224,7 +310,7 @@ const AuthModal = ({ open, onClose }: propType) => {
             <button
               type="button"
               className="absolute right-4 top-4 cursor-pointer text-gray-500 transition hover:text-black disabled:cursor-not-allowed disabled:opacity-40"
-              onClick={onClose}
+              onClick={closeDialog}
               disabled={loading}
               aria-label="Close authentication dialog"
             >
@@ -314,8 +400,30 @@ const AuthModal = ({ open, onClose }: propType) => {
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
+                  <label className="block text-sm font-medium">
+                    Receive your login code via
+                    <select
+                      aria-label="Login verification method"
+                      value={loginChannel}
+                      onChange={(event) =>
+                        setLoginChannel(
+                          event.target.value as typeof loginChannel,
+                        )
+                      }
+                      disabled={loading}
+                      className="mt-2 w-full rounded-xl border border-black/20 bg-white px-3 py-3"
+                    >
+                      <option value="auto">Use my signup method</option>
+                      <option value="email">Email</option>
+                      <option value="whatsapp">WhatsApp to my verified phone</option>
+                    </select>
+                  </label>
                   <div className="text-right">
-                    <Link href="/forgot-password" onClick={onClose} className="text-sm font-medium text-gray-600 hover:text-black hover:underline">
+                    <Link
+                      href="/forgot-password"
+                      onClick={closeDialog}
+                      className="text-sm font-medium text-gray-600 hover:text-black hover:underline"
+                    >
                       Forgot password?
                     </Link>
                   </div>
@@ -415,6 +523,48 @@ const AuthModal = ({ open, onClose }: propType) => {
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
+                  <fieldset disabled={loading}>
+                    <legend className="mb-2 text-sm font-medium">
+                      Receive your verification code via
+                    </legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["email", "whatsapp"] as const).map((method) => (
+                        <label
+                          key={method}
+                          className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1 py-3 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${channel === method ? "border-black bg-gray-100" : "border-black/20"}`}
+                        >
+                          <input
+                            type="radio"
+                            name="verification-method"
+                            value={method}
+                            checked={channel === method}
+                            onChange={() => setChannel(method)}
+                          />
+                          {method === "email" ? "Email" : "WhatsApp"}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  {channel !== "email" && (
+                    <label className="block text-sm font-medium">
+                      Mobile number
+                      <input
+                        aria-label="Mobile number"
+                        type="tel"
+                        autoComplete="tel"
+                        placeholder="+49 151 23456789"
+                        value={phone}
+                        onChange={(event) => setPhone(event.target.value)}
+                        disabled={loading}
+                        required
+                        maxLength={25}
+                        className="mt-2 w-full rounded-xl border border-black/20 px-4 py-3 text-sm outline-none"
+                      />
+                      <span className="mt-2 block text-xs font-normal text-gray-500">
+                        Include your country code. We’ll use this number for phone verification and password recovery.
+                      </span>
+                    </label>
+                  )}
                   {err && (
                     <p className="text-sm text-red-600" role="alert">
                       {err}
@@ -455,18 +605,37 @@ const AuthModal = ({ open, onClose }: propType) => {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -20 }}
               >
-                <h2 className="text-xl font-semibold">Verify Email</h2>
+                <h2 className="text-xl font-semibold">
+                  {challenge?.channel !== "email"
+                    ? "Verify Phone"
+                    : "Verify Email"}
+                </h2>
                 <p className="mt-2 text-sm text-gray-500">
-                  Enter the 6-digit code sent to {email}.
+                  Enter the 6-digit code sent by{" "}
+                  {challenge?.channel === "whatsapp" ? "WhatsApp" : "email"} to{" "}
+                  {challenge?.destination}. The code expires in 10 minutes.
                 </p>
-                <form onSubmit={handleVerifyEmail}>
+                <form onSubmit={handleVerifyOtp}>
                   <div className="mt-6 flex justify-between gap-2">
                     {otp.map((digit, i) => (
                       <input
                         key={i}
                         id={`otp-${i}`}
                         value={digit}
-                        maxLength={1}
+                        maxLength={6}
+                        onPaste={(event) => {
+                          const code = event.clipboardData
+                            .getData("text")
+                            .trim();
+                          if (/^\d{6}$/.test(code)) {
+                            event.preventDefault();
+                            handleChangeOtp(0, code);
+                          }
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Backspace" && !digit && i > 0)
+                            document.getElementById(`otp-${i - 1}`)?.focus();
+                        }}
                         inputMode="numeric"
                         autoComplete={i === 0 ? "one-time-code" : "off"}
                         aria-label={`OTP digit ${i + 1}`}
@@ -479,6 +648,11 @@ const AuthModal = ({ open, onClose }: propType) => {
                       />
                     ))}
                   </div>
+                  {expired && (
+                    <p className="mt-3 text-sm text-amber-700" role="status">
+                      Your code has expired. Request a new code below.
+                    </p>
+                  )}
                   {err && (
                     <p className="mt-4 text-sm text-red-600" role="alert">
                       {err}
@@ -494,11 +668,38 @@ const AuthModal = ({ open, onClose }: propType) => {
                         <CircleDashed size={18} className="animate-spin" />
                         <span className="ml-2">Verifying…</span>
                       </>
-                    ) : (
+                    ) : purpose === "signup" ? (
                       "Verify and Create Account"
+                    ) : (
+                      "Verify and Sign In"
                     )}
                   </button>
                 </form>
+                <div className="mt-4 flex justify-between gap-3 text-sm">
+                  <button
+                    type="button"
+                    onClick={handleResend}
+                    disabled={loading || seconds > 0}
+                    className="font-medium underline disabled:opacity-50 cursor-pointer"
+                  >
+                    {pendingAction === "resend"
+                      ? "Sending…"
+                      : seconds > 0
+                        ? `Resend in ${seconds}s`
+                        : "Resend code"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      setChallenge(null);
+                      switchStep(purpose);
+                    }}
+                    className="font-medium underline cursor-pointer"
+                  >
+                    Change details or method
+                  </button>
+                </div>
               </motion.div>
             )}
           </motion.div>

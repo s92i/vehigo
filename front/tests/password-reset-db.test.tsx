@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   claim: vi.fn(), exists: vi.fn(), update: vi.fn(), find: vi.fn(), mail: vi.fn(),
   tasks: [] as Array<() => Promise<void>>, config: null as NextAuthConfig | null,
 }));
+vi.mock("@/models/auth-challenge.model", () => ({ AuthChallenge: {}, AuthRateLimit: { findOneAndUpdate: async () => ({ count: 1 }) } }));
 vi.mock("@/lib/db", () => ({ default: async () => undefined }));
 vi.mock("@/lib/sendMail", () => ({ sendMail: mocks.mail }));
 vi.mock("@/lib/mail-config", () => ({ getMailConfig: vi.fn() }));
@@ -94,7 +95,8 @@ it.skipIf(process.env.RUN_PASSWORD_RESET_DB_TESTS !== "1")("completes recovery f
       expect(recovered!.otp).toBeUndefined();
       expect(recovered!.otpExpiresAt).toBeUndefined();
       expect(await authorize({ email: fixture.email, password: "old password" })).toBeNull();
-      expect(await authorize({ email: fixture.email, password: "new password" })).toMatchObject({ id: insertedId.toString(), role: fixture.role });
+      expect(await authorize({ email: fixture.email, password: "new password" })).toBeNull();
+      expect(await bcrypt.compare("new password", recovered!.password!)).toBe(true);
       expect(await session(fixture.email, 0)).toBeNull();
       expect(await session(fixture.email, 1)).toMatchObject({ id: insertedId.toString() });
       expect((await submit(token)).status).toBe(400);
@@ -120,19 +122,17 @@ it.skipIf(process.env.RUN_PASSWORD_RESET_DB_TESTS !== "1")("completes recovery f
     expect(missing).toEqual(await askForLink(email));
     expect(mocks.mail).not.toHaveBeenCalled();
 
-    // Signup reads an unverified account, then recovery finishes before it saves.
+    // A registration retry cannot overwrite a recovered account.
     await User.create({ name: "Pending signup", email: "race@example.com", password: oldHash, isEmailVerified: false });
     await askForLink("race@example.com");
     const raceToken = emailedToken();
-    mocks.claim.mockImplementationOnce(async (filter, update, options) => {
-      expect(await resetPassword(raceToken, "recovered password")).toBe(true);
-      return User.findOneAndUpdate(filter, update, options);
-    });
+    expect(await resetPassword(raceToken, "recovered password")).toBe(true);
     mocks.mail.mockClear();
     const registration = await register(req("register", { name: "Signup retry", email: "race@example.com", password: "overwriting password" }));
     expect(registration.status).toBe(409);
     expect(mocks.mail).not.toHaveBeenCalled();
-    expect(await authorize({ email: "race@example.com", password: "recovered password" })).not.toBeNull();
+    expect(await authorize({ email: "race@example.com", password: "recovered password" })).toBeNull();
+    expect(await bcrypt.compare("recovered password", (await User.findOne({ email: "race@example.com" }))!.password!)).toBe(true);
     expect(await authorize({ email: "race@example.com", password: "overwriting password" })).toBeNull();
   } finally {
     vi.unstubAllEnvs();

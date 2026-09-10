@@ -1,7 +1,7 @@
 import NextAuth, { customFetch } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import connectDb from "./lib/db";
-import bcrypt from "bcryptjs";
+import { authenticateOtp } from "@/features/auth/server/otp";
 import Google from "next-auth/providers/google";
 import User from "./models/user.model";
 import { googleOAuthFetch } from "./lib/googleOAuthFetch";
@@ -12,52 +12,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
     Credentials({
       credentials: {
-        email: {
-          type: "email",
-          label: "Email",
-          placeholder: "johndoe@gmail.com",
-        },
-        password: {
-          type: "password",
-          label: "Password",
-          placeholder: "*****",
-        },
+        challengeId: { type: "text", label: "Verification request" },
+        otp: { type: "text", label: "Verification code" },
       },
       async authorize(credentials) {
-        if (
-          typeof credentials.email !== "string" ||
-          typeof credentials.password !== "string"
-        ) {
-          return null;
-        }
-
-        const email = credentials.email.trim().toLowerCase();
-        const password = credentials.password;
-
-        if (!email || !password) {
-          return null;
-        }
-
-        await connectDb();
-        const user = await User.findOne({ email });
-
-        if (!user?.password || user.isEmailVerified === false) {
-          return null;
-        }
-
-        const isMatch = await bcrypt.compare(password, user.password);
-
-        if (!isMatch) {
-          return null;
-        }
-
-        return {
-          id: user._id.toString(),
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          sessionVersion: user.sessionVersion ?? 0,
-        };
+        return authenticateOtp(credentials);
       },
     }),
     Google({
@@ -70,9 +29,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       if (account?.provider === "google") {
-        if (!user.email) {
+        if (!user.email || profile?.email_verified !== true) {
           return false;
         }
 
@@ -80,13 +39,21 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const email = user.email.trim().toLowerCase();
         let dbUser = await User.findOne({ email });
 
+        // A phone signup has not proved ownership of its claimed email. Never
+        // auto-link a Google identity to an account another phone may control.
+        if (dbUser?.verifiedPhoneNumber && !dbUser.isEmailVerified) return false;
+
         if (!dbUser) {
           dbUser = await User.create({
             name: user.name?.trim() || email.split("@")[0],
             email,
+            isEmailVerified: true,
           });
         }
 
+        if (!dbUser.isEmailVerified) {
+          await User.updateOne({ _id: dbUser._id }, { $set: { isEmailVerified: true } });
+        }
         user.id = dbUser._id.toString();
         user.name = dbUser.name;
         user.email = dbUser.email;

@@ -23,6 +23,7 @@ import { useEffect, useRef, useState } from "react";
 import { setUserData } from "@/redux/userSlice";
 import { useAppDispatch, useAppSelector } from "@/redux/store";
 import AuthModal from "@/features/auth/components/AuthModal";
+import { isPartnerReady } from "@/features/partner/partner-progress";
 
 const NAV_ITEMS = [
   { label: "Home", href: "/" },
@@ -45,6 +46,11 @@ const Nav = () => {
   const displayName = userData?.name?.trim() || "Account";
   const userInitial = displayName.charAt(0).toUpperCase();
   const role = userData?.role ?? "user";
+  const navItems = role === "partner"
+    ? userData && isPartnerReady(userData)
+      ? [{ label: "Home", href: "/" }, { label: "My vehicle", href: "/#partner-vehicle" }, { label: "Account", href: "/#partner-account" }]
+      : [{ label: "Home", href: "/" }]
+    : NAV_ITEMS;
 
   const roleDetails = {
     user: {
@@ -187,7 +193,7 @@ const Nav = () => {
             aria-label="Primary navigation"
             className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.04] p-1 md:flex"
           >
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = isActiveLink(item.href);
 
               return (
@@ -290,7 +296,7 @@ const Nav = () => {
               style={{ transformOrigin: "top" }}
               className="absolute left-0 right-0 top-[calc(100%+0.65rem)] overflow-hidden rounded-[1.55rem] border border-white/10 bg-[#0a0a0a]/95 p-2 shadow-[0_24px_70px_rgba(0,0,0,0.65)] backdrop-blur-xl md:hidden"
             >
-              {NAV_ITEMS.map((item, index) => {
+              {navItems.map((item, index) => {
                 const active = isActiveLink(item.href);
 
                 return (

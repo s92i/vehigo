@@ -66,6 +66,7 @@ export type PricingDetailsResponse = {
     waitingCharge: number | null;
   };
   vehicle: PricingVehicleSummary;
+  isActive?: boolean;
   vehicleReview: {
     rejectionReason: string | null;
     status: "pending" | "approved" | "rejected";

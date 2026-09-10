@@ -139,7 +139,7 @@ export async function GET() {
     const user = await requirePricingAccess();
     const vehicle = await Vehicle.findOne({ owner: user._id })
       .select(
-        "type model number baseFare pricePerKm waitingCharge pricingCurrency pricingConfiguredAt status rejectionReason",
+        "type model number baseFare pricePerKm waitingCharge pricingCurrency pricingConfiguredAt status rejectionReason isActive",
       )
       .lean();
 
@@ -152,6 +152,7 @@ export async function GET() {
 
     return Response.json(
       {
+        isActive: vehicle.isActive === true,
         vehicle: {
           type: vehicle.type,
           model: vehicle.model,
@@ -159,7 +160,7 @@ export async function GET() {
         },
         pricing: {
           baseFare: vehicle.baseFare ?? null,
-          currency: vehicle.pricingCurrency ?? "USD",
+          currency: "USD",
           pricePerKm: vehicle.pricePerKm ?? null,
           waitingCharge: vehicle.waitingCharge ?? null,
           configuredAt: vehicle.pricingConfiguredAt ?? null,

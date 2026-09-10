@@ -1,0 +1,92 @@
+.page { min-height: 100vh; padding: 128px 24px 56px; background: #f3f6f5; color: #172c25; }
+.container { max-width: 1152px; margin: 0 auto; }
+.page button, .page a { -webkit-tap-highlight-color: transparent; }
+.page button { cursor: pointer; }
+.page a:focus-visible, .page button:focus-visible { outline: 3px solid #0b956d; outline-offset: 5px; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+.eyebrow { font-size: 10px; font-weight: 700; letter-spacing: .18em; color: #6a7b75; }
+.heading h1 { margin: 9px 0 7px; font-size: clamp(28px, 3vw, 38px); line-height: 1.2; letter-spacing: -.045em; font-weight: 650; overflow-wrap: anywhere; }
+.heading h1 span { color: #15916b; }
+.heading > div > p:last-child { color: #718079; font-size: 14px; }
+.verified { display: inline-flex; align-items: center; gap: 7px; padding: 9px 13px; border: 1px solid #d5e5dd; border-radius: 30px; background: #eaf4ee; color: #356e55; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.hero { display: grid; grid-template-columns: 1.4fr 1fr; min-height: 295px; overflow: hidden; border-radius: 24px; background: #193b30; color: white; }
+.heroCopy { padding: 33px 40px; }
+.heroLabel { display: flex; align-items: center; gap: 8px; color: #b9dfc7; font-size: 10px; font-weight: 600; letter-spacing: .15em; }
+.heroLabel > span, .live > span, .neutral > span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.hero h2 { margin: 16px 0 13px; font-size: clamp(28px, 3vw, 39px); font-weight: 550; line-height: 1.15; letter-spacing: -.04em; }
+.hero h2 span { color: #c1dda6; }
+.heroCopy > p { max-width: 410px; color: #bed0c8; font-size: 13px; line-height: 1.75; }
+.primary { display: inline-flex; align-items: center; gap: 25px; margin-top: 23px; padding: 12px 17px; border-radius: 9px; color: #163728; background: #d8efb9; font-size: 12px; font-weight: 700; transition: background .2s; }
+.primary:hover { background: #e7facf; }
+.heroArt { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; background: radial-gradient(ellipse at center, #2b544340, transparent 70%); }
+.orbit { display: grid; place-items: center; width: 214px; height: 214px; border: 1px solid #ffffff12; border-radius: 50%; outline: 1px solid #ffffff08; outline-offset: 28px; }
+.orbitInner { display: grid; place-items: center; width: 155px; height: 155px; border: 1px solid #c7e9b233; border-radius: 50%; background: #c4e7b30a; color: #c4e5a9; }
+.artBadge { position: absolute; top: 63%; display: flex; align-items: center; gap: 7px; padding: 10px 14px; border: 1px solid #64866b; background: #284c3b; border-radius: 9px; color: #d7efc8; font-size: 11px; transform: rotate(-5deg); box-shadow: 0 10px 25px #10291d40; }
+.artCaption { position: absolute; bottom: 28px; font-size: 8px; letter-spacing: .2em; color: #94b4a3; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); align-items: start; gap: 22px; margin-top: 25px; }
+.card { padding: 25px; border: 1px solid #e0e7e3; border-radius: 18px; background: #fff; }
+.cardHeading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cardHeading h2 { font-size: 20px; font-weight: 650; letter-spacing: -.035em; margin-top: 4px; }
+.live, .neutral { display: inline-flex; align-items: center; gap: 6px; border-radius: 20px; padding: 6px 9px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.live { color: #237950; background: #eaf6ed; }
+.neutral { color: #745a27; background: #faf1dc; }
+.vehicle { display: flex; align-items: center; gap: 24px; margin: 23px 0; }
+.vehicleArt { display: grid; place-items: center; flex-shrink: 0; width: 165px; height: 144px; border-radius: 13px; background: #f0f4f1; color: #426858; }
+.vehicleInfo { min-width: 0; }
+.vehicleType { color: #7b8981; font-size: 10px; text-transform: uppercase; letter-spacing: .13em; }
+.vehicleInfo h3 { margin: 5px 0 10px; font-weight: 650; font-size: 23px; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.plate { display: inline-block; padding: 5px 9px; border: 1px solid #dfe5e1; border-radius: 5px; background: #fafbf9; font-size: 11px; letter-spacing: .08em; font-weight: 600; }
+.listingNote { font-size: 11px; color: #75867c; line-height: 1.6; margin-top: 12px; }
+.fareHeading { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #eaf0eb; padding-top: 20px; }
+.fareHeading h3 { font-size: 12px; font-weight: 650; }
+.fareHeading > span { color: #77877c; font-size: 10px; }
+.fares { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
+.fares > div { padding: 13px; border-radius: 9px; background: #f6f8f5; }
+.fares dt { font-size: 10px; color: #748279; }
+.fares dd { margin-top: 7px; font-size: clamp(17px, 1.6vw, 23px); font-weight: 650; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.fares div > span { color: #7e8c83; font-size: 9px; }
+.vehicleActions { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-top: 22px; }
+.secondary { display: inline-flex; align-items: center; gap: 20px; padding: 11px 14px; border: 1px solid #dce5de; border-radius: 8px; font-weight: 600; font-size: 11px; }
+.secondary:hover { background: #f1f6ef; }
+.textButton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 11px; font-weight: 600; color: #356c50; padding: 8px 0; }
+.textButton:hover { text-decoration: underline; }
+.editNote { margin-top: 14px; color: #79847e; font-size: 10px; line-height: 1.7; }
+.account { display: grid; gap: 18px; }
+.mutedIcon { color: #8a9e90; }
+.accountLink { display: flex; align-items: center; width: 100%; gap: 12px; border-bottom: 1px solid #eef1ec; padding: 17px 0; text-align: left; }
+.accountLink:first-of-type { margin-top: 9px; }
+.accountLink:last-child { border-bottom: 0; padding-bottom: 0; }
+.accountLink > span:nth-child(2) { flex: 1; }
+.accountLink strong { display: block; font-size: 12px; font-weight: 600; }
+.accountLink small { display: block; margin-top: 4px; font-size: 10px; color: #7b8981; line-height: 1.5; }
+.accountLink > svg { flex-shrink: 0; color: #829586; }
+.accountLink:hover strong { color: #178352; }
+.iconBox { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; background: #f2f6ef; border-radius: 10px; color: #6e8967; }
+.approvals { padding: 24px; border-radius: 18px; border: 1px solid #dde6d2; background: #edf2e5; color: #42613c; }
+.approvals h2 { font-size: 20px; font-weight: 600; margin-top: 10px; letter-spacing: -.035em; }
+.approvals > p { max-width: 250px; font-size: 11px; line-height: 1.7; color: #758369; margin-top: 4px; }
+.approvals ul { display: grid; gap: 10px; margin: 18px 0 12px; }
+.approvals li { display: flex; gap: 8px; align-items: center; font-size: 11px; }
+.loadState { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 300px; text-align: center; color: #708477; font-size: 13px; }
+.footnote { display: flex; justify-content: center; align-items: center; gap: 7px; margin-top: 29px; color: #8b978e; font-size: 10px; text-align: center; }
+.footnote svg { flex-shrink: 0; }
+.card[id], .account[id] { scroll-margin-top: 112px; }
+@media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } .account { grid-template-columns: 1fr 1fr; } .heroCopy { padding: 30px; } }
+@media (max-width: 600px) {
+  .page { padding: 106px 16px 35px; }
+  .heading { align-items: flex-start; flex-direction: column; gap: 15px; margin-bottom: 22px; }
+  .heading h1 { font-size: 29px; }
+  .hero { grid-template-columns: 1fr; border-radius: 18px; }
+  .heroCopy { padding: 27px; }
+  .heroArt { display: none; }
+  .workspace { gap: 17px; margin-top: 17px; }
+  .card { padding: 19px; }
+  .account { grid-template-columns: 1fr; gap: 17px; }
+  .vehicle { gap: 16px; }
+  .vehicleArt { width: 104px; height: 119px; }
+  .vehicleArt svg { width: 77px; }
+  .vehicleInfo h3 { font-size: 20px; }
+  .fares { gap: 6px; }
+  .fares > div { padding: 11px 8px; }
+  .footnote { line-height: 1.7; align-items: flex-start; }
+}

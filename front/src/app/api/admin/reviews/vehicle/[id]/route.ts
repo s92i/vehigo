@@ -82,7 +82,7 @@ export async function GET(
         pricing: {
           baseFare: vehicle.baseFare,
           configuredAt: vehicle.pricingConfiguredAt?.toISOString() ?? null,
-          currency: vehicle.pricingCurrency ?? "USD",
+          currency: "USD",
           pricePerKm: vehicle.pricePerKm,
           waitingCharge: vehicle.waitingCharge,
         },

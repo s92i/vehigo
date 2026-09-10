@@ -16,6 +16,27 @@ function fillPasswords(confirm = "new password") {
 }
 
 describe("password recovery screens", () => {
+  it("recovers through the verified phone via WhatsApp", async () => {
+    const channel = "whatsapp";
+    mocks.post.mockResolvedValueOnce({ data: { challengeId: "a".repeat(64), resendAt: new Date(Date.now() + 60_000).toISOString() } });
+    render(<PasswordRecovery mode="request" />);
+    fireEvent.click(screen.getByRole("button", { name: "Recover by WhatsApp" }));
+    expect(screen.queryByRole("combobox")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Account email"), { target: { value: "RIDER@Example.com" } });
+    fireEvent.change(screen.getByLabelText("Verified phone number"), { target: { value: "+4915123456789" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send WhatsApp code" }));
+    await screen.findByLabelText("WhatsApp code");
+    expect(mocks.post).toHaveBeenCalledWith("/api/auth/phone-recovery", { email: "rider@example.com", phone: "+4915123456789", channel });
+    fireEvent.change(screen.getByLabelText("WhatsApp code"), { target: { value: "123456" } });
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "new password" } });
+    fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "new password" } });
+    mocks.post.mockResolvedValueOnce({ data: { message: "Password reset" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
+    await screen.findByRole("status");
+    expect(mocks.post).toHaveBeenLastCalledWith("/api/auth/reset-password-phone", { challengeId: "a".repeat(64), otp: "123456", password: "new password", confirmPassword: "new password" });
+    expect(screen.queryByLabelText("New password")).toBeNull();
+  });
+
   it("requests a link and displays the generic confirmation with a retry option", async () => {
     mocks.post.mockResolvedValue({ data: { message: "If an account exists, check your inbox." } });
     render(<PasswordRecovery mode="request" />);

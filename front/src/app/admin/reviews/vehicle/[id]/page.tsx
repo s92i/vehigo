@@ -475,7 +475,7 @@ export default function VehicleReviewPage() {
                 <CalendarClock size={15} />
                 Submitted{" "}
                 {new Date(vehicle.pricing.configuredAt).toLocaleString(
-                  "en-IN",
+                  "en-US",
                   { dateStyle: "medium", timeStyle: "short" },
                 )}
               </p>

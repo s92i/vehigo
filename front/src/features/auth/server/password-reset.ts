@@ -39,8 +39,8 @@ export async function sendPasswordReset(email: string, origin: string) {
   const user = await User.findOneAndUpdate(
     {
       email: email.trim().toLowerCase(),
-      // All existing accounts can recover access. Ownership is established
-      // by the emailed token, not by the previous password or signup method.
+      // Never recover an phone-verified account through an unverified mailbox.
+      $and: [{ $or: [{ verifiedPhoneNumber: null }, { isEmailVerified: true }] }],
       $or: [
         { passwordResetRequestedAt: null },
         { passwordResetRequestedAt: { $lte: new Date(now.getTime() - RESET_COOLDOWN_MS) } },
@@ -82,6 +82,7 @@ export async function resetPassword(token: string, password: string) {
   await connectDb();
   const filter = {
     passwordResetTokenHash: hashResetToken(token),
+    $and: [{ $or: [{ verifiedPhoneNumber: null }, { isEmailVerified: true }] }],
     passwordResetExpiresAt: { $gt: new Date() },
   };
   // Avoid expensive password hashing for invalid tokens.

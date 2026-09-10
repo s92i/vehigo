@@ -1,3 +1,12 @@
+import type { UserProfile } from "@/redux/userSlice";
+
+export const isPartnerReady = (user: UserProfile) =>
+  user.role === "partner" &&
+  user.partnerOnboardingSteps >= 8 &&
+  user.partnerStatus === "approved" &&
+  user.videoKycStatus === "approved" &&
+  user.vehicleReviewStatus === "approved";
+
 export type PartnerStep = {
   description: string;
   id: number;

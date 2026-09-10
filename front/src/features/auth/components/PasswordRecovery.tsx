@@ -5,6 +5,7 @@ import { CircleDashed, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useState, useSyncExternalStore } from "react";
 import AuthModal from "./AuthModal";
+import WhatsappRecovery from "./WhatsappRecovery";
 
 function subscribeToHash(callback: () => void) {
   window.addEventListener("hashchange", callback);
@@ -26,6 +27,7 @@ export default function PasswordRecovery({
   mode: "request" | "reset";
 }) {
   const token = useSyncExternalStore(subscribeToHash, readToken, () => null);
+  const [whatsappRecovery, setWhatsappRecovery] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -97,15 +99,15 @@ export default function PasswordRecovery({
               ? "Forgot your password?"
               : "Choose a new password"}
         </h1>
-        {message ? (
+        {whatsappRecovery ? <WhatsappRecovery onBack={() => setWhatsappRecovery(false)} onSignIn={() => setLoginOpen(true)} /> : message ? (
           <div className="mt-5 space-y-5">
             <p role="status" className="text-sm leading-6 text-gray-600">
               {message}
             </p>
             {isRequest && (
               <p className="text-sm leading-6 text-gray-500">
-                Links expire after 30 minutes and work for every account,
-                including accounts awaiting email verification. If you need
+                Links expire after 30 minutes and support email and Google accounts,
+                including accounts awaiting email verification. If you signed up by phone and have not verified your email, use WhatsApp recovery below. If you need
                 another link, wait one minute before requesting it. Google
                 sign-in remains available if you already use it.
               </p>
@@ -220,6 +222,7 @@ export default function PasswordRecovery({
             </button>
           </form>
         )}
+        {isRequest && !whatsappRecovery && <button type="button" disabled={loading} onClick={() => { setWhatsappRecovery(true); setMessage(""); }} className="mt-5 w-full text-sm font-medium underline">Recover by WhatsApp</button>}
         {!isRequest && !message && (
           <Link
             href="/forgot-password"

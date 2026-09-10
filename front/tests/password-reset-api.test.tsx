@@ -50,7 +50,7 @@ describe("requesting password reset", () => {
     await mocks.tasks[0]();
     const [filter, update] = mocks.claim.mock.calls[0];
     expect(filter).toMatchObject({ email: "rider@example.com" });
-    expect(Object.keys(filter).sort()).toEqual(["$or", "email"]);
+    expect(Object.keys(filter).sort()).toEqual(["$and", "$or", "email"]);
     expect(filter.$or[1].passwordResetRequestedAt.$lte.getTime()).toBeGreaterThanOrEqual(before - 60_000);
     expect(update.$set.passwordResetExpiresAt.getTime()).toBeGreaterThanOrEqual(before + 30 * 60_000);
     expect(update.$set.passwordResetExpiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 30 * 60_000);
@@ -129,7 +129,7 @@ describe("resetting a password", () => {
     const [filter, update] = mocks.update.mock.calls[0];
     expect(filter.passwordResetTokenHash).toBe(hashResetToken(valid.token));
     expect(filter.passwordResetExpiresAt.$gt).toBeInstanceOf(Date);
-    expect(Object.keys(filter).sort()).toEqual(["passwordResetExpiresAt", "passwordResetTokenHash"]);
+    expect(Object.keys(filter).sort()).toEqual(["$and", "passwordResetExpiresAt", "passwordResetTokenHash"]);
     expect(await bcrypt.compare(valid.password, update.$set.password)).toBe(true);
     expect(await bcrypt.compare("old password", update.$set.password)).toBe(false);
     expect(update.$inc).toEqual({ sessionVersion: 1 });
@@ -137,10 +137,11 @@ describe("resetting a password", () => {
     expect(update.$unset).toMatchObject({ passwordResetTokenHash: 1, passwordResetExpiresAt: 1 });
   });
 
-  it("accepts any existing account and verifies its email only when the token is consumed", async () => {
+  it("preserves email recovery while excluding phone accounts with unverified email", async () => {
     await sendPasswordReset("rider@example.com", "https://vehigo.example");
     const [requestFilter, requestUpdate] = mocks.claim.mock.calls[0];
-    expect(Object.keys(requestFilter).sort()).toEqual(["$or", "email"]);
+    expect(Object.keys(requestFilter).sort()).toEqual(["$and", "$or", "email"]);
+    expect(requestFilter.$and).toEqual([{ $or: [{ verifiedPhoneNumber: null }, { isEmailVerified: true }] }]);
     expect(requestUpdate.$set.isEmailVerified).toBeUndefined();
     expect(requestUpdate.$set.password).toBeUndefined();
     expect(mocks.mail).toHaveBeenCalledOnce();
@@ -148,7 +149,7 @@ describe("resetting a password", () => {
     const response = await submitReset(request(valid));
     expect(response.status).toBe(200);
     const [consumeFilter, consumeUpdate] = mocks.update.mock.calls[0];
-    expect(Object.keys(consumeFilter).sort()).toEqual(["passwordResetExpiresAt", "passwordResetTokenHash"]);
+    expect(Object.keys(consumeFilter).sort()).toEqual(["$and", "passwordResetExpiresAt", "passwordResetTokenHash"]);
     expect(consumeUpdate.$set.isEmailVerified).toBe(true);
     expect(await bcrypt.compare(valid.password, consumeUpdate.$set.password)).toBe(true);
     expect(consumeUpdate.$unset).toMatchObject({ otp: 1, otpExpiresAt: 1 });
