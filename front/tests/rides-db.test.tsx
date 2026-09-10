@@ -11,6 +11,9 @@ import { POST as requestRide, GET as riderFeed } from "@/app/api/rides/route";
 import { GET as partnerFeed } from "@/app/api/partner/rides/route";
 import { PATCH as availability } from "@/app/api/partner/availability/route";
 import { PATCH as changeRide } from "@/app/api/rides/[id]/route";
+import { GET as savedRide } from "@/app/api/rides/[id]/route";
+import { GET as partnerHistory } from "@/app/api/partner/rides/history/route";
+import { GET as riderHistory } from "@/app/api/rides/history/route";
 import { POST as nearby } from "@/app/api/vehicles/nearby/route";
 
 const state = vi.hoisted(() => ({ user: null as unknown as typeof User, vehicle: null as unknown as typeof Vehicle, ride: null as unknown as typeof Ride }));
@@ -134,6 +137,17 @@ it.skipIf(process.env.RUN_RIDES_DB_TESTS !== "1")("persists requests, matches ar
     expect((await action("other@ride-check.test", saved.id, "cancel")).status).toBe(409);
     expect((await action(loser, saved.id, "complete")).status).toBe(409);
     expect((await action(winner, saved.id, "complete")).status).toBe(200);
+    const historyRequest = () => new Request("http://localhost/api/partner/rides/history?status=completed");
+    const history = await (await as(winner, () => partnerHistory(historyRequest()))).json();
+    expect(history.rides.map((r: { id: string }) => r.id)).toEqual([saved.id]);
+    expect(history.rides[0].completedAt).toBeTruthy();
+    expect(history.rides[0].estimatedFare).toBe(308.4);
+    expect(history.rides[0]).not.toHaveProperty("contact");
+    expect((await (await as(loser, () => partnerHistory(historyRequest()))).json()).rides).toEqual([]);
+    expect((await (await as(rider, () => riderHistory(historyRequest()))).json()).rides[0].id).toBe(saved.id);
+    const restored = await as(rider, () => savedRide(historyRequest(), { params: Promise.resolve({ id: saved.id }) }));
+    expect((await restored.json()).ride.status).toBe("completed");
+    expect((await as("other@ride-check.test", () => savedRide(historyRequest(), { params: Promise.resolve({ id: saved.id }) }))).status).toBe(404);
     expect((await action(winner, second.id, "accept")).status).toBe(200);
     expect((await action("other@ride-check.test", second.id, "cancel")).status).toBe(200);
     expect((await (await as(winner, partnerFeed)).json()).active).toBeNull();

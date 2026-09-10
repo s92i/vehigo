@@ -17,4 +17,5 @@ it("removes partner navigation tabs and links the profile action to the dedicate
   expect(screen.queryByRole("button", { name: "Open navigation menu" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Open profile menu for Test Partner" }));
   expect(screen.getByRole("menuitem", { name: /Partner dashboard/ }).getAttribute("href")).toBe("/partner/dashboard");
+  expect(screen.getByRole("menuitem", { name: /Trip history/ }).getAttribute("href")).toBe("/partner/trips");
 });

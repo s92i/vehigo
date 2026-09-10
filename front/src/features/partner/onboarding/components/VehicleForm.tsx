@@ -17,6 +17,8 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api-error";
+import VehiclePhotoPicker from "@/features/partner/components/VehiclePhotoPicker";
+import { saveVehiclePhoto } from "@/features/partner/vehicle-image";
 import type {
   VehicleFormValues,
   VehicleSubmissionResponse,
@@ -64,6 +66,7 @@ export default function VehicleForm({
   const [vehicleModel, setVehicleModel] = useState(initialValues.model);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
 
   const numberValid = isVehicleNumberValid(vehicleNumber);
   const modelValid = isVehicleModelValid(vehicleModel);
@@ -96,6 +99,13 @@ export default function VehicleForm({
 
       dispatch(startPartnerOnboarding(data.partnerOnboardingSteps));
       await updateSession().catch(() => undefined);
+      if (photo) {
+        try { await saveVehiclePhoto(photo); }
+        catch (cause) {
+          setError(`Vehicle details saved. ${cause instanceof Error ? cause.message : "Photo upload failed. Please try again."}`);
+          return;
+        }
+      }
       router.push("/partner/onboarding/documents");
     } catch (requestError: unknown) {
       setError(
@@ -199,6 +209,8 @@ export default function VehicleForm({
           />
         </div>
       </div>
+
+      <VehiclePhotoPicker imageUrl={initialValues.imageUrl} file={photo} onChange={setPhoto} disabled={loading} />
 
       {error && (
         <p className="mt-5 text-sm text-red-600" role="alert">

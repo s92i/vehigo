@@ -81,7 +81,8 @@ describe("booking and results continuity", () => {
     mocks.query = validQuery;
     vi.stubGlobal("fetch", vi.fn().mockImplementation(async (url: string) => ({ ok: true, json: async () => url === "/api/rides" ? { rides: [] } : url.startsWith("/api") ? { vehicles: [] } : { code: "Ok", routes: [{ distance: 70000, duration: 3800, geometry: { coordinates: [[6.6, 36.3], [6.8, 36.7]] } }] } })));
     render(<SearchPage />);
-    expect(screen.getByRole("heading", { name: "Car options" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Available" })).toBeTruthy();
+    expect(screen.getByText(/Car rides near your pickup/)).toBeTruthy();
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.queryByRole("button", { name: "Car" })).toBeNull();
     await waitFor(() => expect(screen.getByText("No nearby car vehicles")).toBeTruthy());
@@ -103,7 +104,7 @@ describe("booking and results continuity", () => {
     render(<SearchPage />);
     expect(await screen.findByText("Nearby Car")).toBeTruthy();
     expect(screen.getByText("Mapping your journey")).toBeTruthy();
-    expect(screen.getByText("Fare pending")).toBeTruthy();
+    expect(screen.getByText("Route needed")).toBeTruthy();
     expect(fetch).toHaveBeenCalledWith("/api/vehicles/nearby", expect.objectContaining({
       body: JSON.stringify({ latitude: 36.3641642, longitude: 6.6084281, vehicleType: "car" }),
     }));

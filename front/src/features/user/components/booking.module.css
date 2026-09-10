@@ -102,3 +102,4 @@
   .tripStops { padding: 18px 0; gap: 14px; }
 }
 @media(prefers-reduced-motion:reduce) { .spinner { animation: none; } .vehicle > span, .primary { transition: none; } }
+@media(max-width:520px) { .header { flex-wrap: wrap; } .steps { flex-wrap: nowrap; gap: 6px; font-size: 9px; } .steps i { width: 10px; } .steps > span, .steps a { gap: 4px; } }

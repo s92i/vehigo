@@ -16,6 +16,10 @@ export interface IRide {
   status: "pending" | "accepted" | "completed" | "cancelled" | "expired";
   expiresAt: Date;
   createdAt: Date;
+  updatedAt: Date;
+  acceptedAt?: Date;
+  completedAt?: Date;
+  cancelledAt?: Date;
   vehicleModel?: string;
   vehicleNumber?: string;
   partnerName?: string;
@@ -33,6 +37,7 @@ const schema = new Schema<IRide>({
   contact: { type: String, required: true }, distanceKm: { type: Number, required: true, min: 0 },
   status: { type: String, enum: ["pending", "accepted", "completed", "cancelled", "expired"], default: "pending" },
   expiresAt: { type: Date, required: true },
+  acceptedAt: Date, completedAt: Date, cancelledAt: Date,
   vehicleModel: String, vehicleNumber: String, partnerName: String, estimatedFare: Number, waitingCharge: Number,
 }, { timestamps: true });
 schema.index({ pickup: "2dsphere", vehicleType: 1, status: 1 });
@@ -41,4 +46,5 @@ schema.index({ rider: 1, requestKey: 1 }, { unique: true });
 schema.index({ rider: 1 }, { unique: true, partialFilterExpression: { status: { $in: ["pending", "accepted"] } }, name: "one_active_ride_per_rider" });
 schema.index({ partner: 1 }, { unique: true, partialFilterExpression: { status: "accepted" }, name: "one_active_ride_per_partner" });
 schema.index({ rider: 1, createdAt: -1 });
+schema.index({ partner: 1, status: 1, _id: -1 });
 export default (models.Ride as Model<IRide>) || model<IRide>("Ride", schema);

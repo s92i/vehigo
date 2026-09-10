@@ -23,10 +23,11 @@ export async function GET(request: Request) {
       baseFare: { $gte: 20, $lte: 5000 },
       pricePerKm: { $gte: 1, $lte: 500 },
       waitingCharge: { $gte: 0, $lte: 100 },
-    }).select("_id model type baseFare pricePerKm waitingCharge pricingCurrency").sort({ baseFare: 1, _id: 1 }).limit(50).lean();
+    }).select("_id model type number imageUrl baseFare pricePerKm waitingCharge pricingCurrency").sort({ baseFare: 1, _id: 1 }).limit(50).lean();
 
     return Response.json({ vehicles: vehicles.map(vehicle => ({
       id: String(vehicle._id), model: vehicle.model, type: vehicle.type,
+      number: vehicle.number, imageUrl: vehicle.imageUrl,
       baseFare: vehicle.baseFare, pricePerKm: vehicle.pricePerKm,
       waitingCharge: vehicle.waitingCharge, currency: vehicle.pricingCurrency,
     })) }, { headers: { "Cache-Control": "private, no-store" } });

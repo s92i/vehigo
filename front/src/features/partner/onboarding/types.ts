@@ -3,6 +3,7 @@ import type { VehicleType } from "./validation";
 export type PartnerDocumentField = "govId" | "license" | "registrationCert";
 
 export type VehicleFormValues = {
+  imageUrl?: string;
   type: VehicleType | "";
   number: string;
   model: string;
@@ -22,6 +23,7 @@ export type PricingFormValues = {
 };
 
 export type PricingVehicleSummary = {
+  imageUrl?: string;
   model: string;
   number: string;
   type: VehicleType;

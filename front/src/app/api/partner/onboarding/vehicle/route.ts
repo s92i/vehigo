@@ -139,7 +139,7 @@ export async function GET() {
       allowedRoles: ["user", "partner"],
     });
     const vehicle = await Vehicle.findOne({ owner: user._id })
-      .select("type number model status rejectionReason")
+      .select("type number model imageUrl status rejectionReason")
       .lean();
 
     return Response.json(vehicle, { status: 200 });

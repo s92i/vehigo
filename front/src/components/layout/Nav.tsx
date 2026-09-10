@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import {
+  ArrowUpRight,
   Bike,
   Car,
   ChevronRight,
@@ -23,10 +24,12 @@ import { useEffect, useRef, useState } from "react";
 import { setUserData } from "@/redux/userSlice";
 import { useAppDispatch, useAppSelector } from "@/redux/store";
 import AuthModal from "@/features/auth/components/AuthModal";
+import styles from "./nav.module.css";
 
 const NAV_ITEMS = [
   { label: "Home", href: "/" },
-  { label: "Vehicles", href: "/#vehicle-categories" },
+  { label: "Our Services", href: "/services" },
+  { label: "About Us", href: "/about" },
 ];
 
 type OpenPanel = "navigation" | "profile" | null;
@@ -83,6 +86,7 @@ const Nav = () => {
               href: "/partner/dashboard",
               icon: LayoutDashboard,
             },
+            { label: "Trip history", description: "Your completed and cancelled trips", href: "/partner/trips", icon: Car },
           ]
         : [{ label: "My trips", description: "View your requests and current trip", href: "/user/trips", icon: Car }];
 
@@ -153,7 +157,7 @@ const Nav = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
-            className="fixed inset-0 z-40 cursor-default bg-black/60 backdrop-blur-[2px] md:hidden"
+            className="fixed inset-0 z-40 cursor-default bg-black/60 backdrop-blur-[2px] lg:hidden"
             onClick={() => setOpenPanel(null)}
           />
         )}
@@ -179,14 +183,14 @@ const Nav = () => {
               width={72}
               height={42}
               priority
-              className="h-auto w-[62px] object-contain sm:w-[68px]"
+              className="h-auto w-[38px] object-contain min-[380px]:w-[48px] sm:w-[68px]"
             />
-            <span className="text-base font-semibold tracking-tight">vehigo<span className="text-emerald-300">.</span></span>
+            <span className="hidden text-sm font-semibold tracking-tight min-[360px]:inline sm:text-base">vehigo<span className="text-emerald-300">.</span></span>
           </Link>
 
           {navItems.length > 0 && <nav
             aria-label="Primary navigation"
-            className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.04] p-1 md:flex"
+            className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.04] p-1 lg:flex"
           >
             {navItems.map((item) => {
               const active = isActiveLink(item.href);
@@ -196,7 +200,7 @@ const Nav = () => {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`relative rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200 ${
+                  className={`relative whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 ${
                     active ? "text-white" : "text-white/55 hover:text-white"
                   }`}
                 >
@@ -217,13 +221,27 @@ const Nav = () => {
             })}
           </nav>}
 
-          <div className="relative z-10 ml-auto flex items-center gap-2">
+          <div className="relative z-10 ml-auto flex items-center gap-1 sm:gap-3">
+            {role === "user" && (
+              <button
+                type="button"
+                className={styles.bookButton}
+                onClick={() => {
+                  setOpenPanel(null);
+                  if (userData) router.push("/user/book");
+                  else openAuthModal();
+                }}
+              >
+                Book a Ride
+                <span className={styles.bookArrow}><ArrowUpRight size={16} aria-hidden="true" /></span>
+              </button>
+            )}
             {!userData ? (
               <motion.button
                 type="button"
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
-                className="cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-semibold text-black shadow-[0_6px_22px_rgba(255,255,255,0.13)] transition-colors hover:bg-white/90 sm:px-5"
+                className="shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-white px-4 py-2 text-sm font-semibold text-black shadow-[0_6px_22px_rgba(255,255,255,0.13)] transition-colors hover:bg-white/90 sm:px-5"
                 onClick={openAuthModal}
               >
                 Log in
@@ -255,7 +273,7 @@ const Nav = () => {
               aria-label={`${openPanel === "navigation" ? "Close" : "Open"} navigation menu`}
               aria-expanded={openPanel === "navigation"}
               aria-controls="mobile-navigation"
-              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-white/85 transition-colors hover:bg-white/10 hover:text-white md:hidden"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white/85 transition-colors hover:bg-white/10 hover:text-white sm:h-10 sm:w-10 lg:hidden"
             >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
@@ -288,7 +306,7 @@ const Nav = () => {
               exit={{ opacity: 0, y: -10, scaleY: 0.94 }}
               transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
               style={{ transformOrigin: "top" }}
-              className="absolute left-0 right-0 top-[calc(100%+0.65rem)] overflow-hidden rounded-[1.55rem] border border-white/10 bg-[#0a0a0a]/95 p-2 shadow-[0_24px_70px_rgba(0,0,0,0.65)] backdrop-blur-xl md:hidden"
+              className="absolute left-0 right-0 top-[calc(100%+0.65rem)] overflow-hidden rounded-[1.55rem] border border-white/10 bg-[#0a0a0a]/95 p-2 shadow-[0_24px_70px_rgba(0,0,0,0.65)] backdrop-blur-xl lg:hidden"
             >
               {navItems.map((item, index) => {
                 const active = isActiveLink(item.href);

@@ -14,10 +14,11 @@ export default async function VehicleOnboardingPage() {
   }
 
   const vehicle = await Vehicle.findOne({ owner: user._id })
-    .select("type number model")
+    .select("type number model imageUrl")
     .lean();
 
   const initialValues: VehicleFormValues = {
+    imageUrl: vehicle?.imageUrl,
     type:
       typeof vehicle?.type === "string" && isVehicleType(vehicle.type)
         ? vehicle.type

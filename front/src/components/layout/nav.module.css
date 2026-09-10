@@ -1,0 +1,28 @@
+.bookButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 8px 6px 18px;
+  border: 1px solid #6795ff;
+  border-radius: 999px;
+  background: linear-gradient(120deg, #3273ff, #205bea);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 18px #205bea40, inset 0 1px 0 #ffffff20;
+  transition: transform .2s, box-shadow .2s, background .2s;
+}
+.bookArrow { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 50%; background: #ffffff20; transition: transform .2s; }
+.bookButton:hover { background: #3273ff; transform: translateY(-1px); box-shadow: 0 6px 24px #205bea65; }
+.bookButton:hover .bookArrow { transform: rotate(45deg); }
+.bookButton:active { transform: translateY(0); }
+.bookButton:focus-visible { outline: 3px solid #bed2ff; outline-offset: 4px; }
+@media (max-width: 639px) {
+  .bookButton { gap: 5px; min-height: 40px; padding: 7px 10px; font-size: 11px; }
+  .bookArrow { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .bookButton, .bookArrow { transition: none; transform: none !important; } }

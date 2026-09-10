@@ -54,8 +54,8 @@ describe("vehicle search results", () => {
     expect(await screen.findByText("$115.00")).toBeTruthy();
     expect(screen.getByText("$190.00")).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 3 }).map(node => node.textContent)).toEqual(["Economy Car", "City Car"]);
-    expect(screen.getByText(/a vehicle is assigned when a partner accepts/)).toBeTruthy();
-    expect(screen.getByText("Online · 1.2 km from pickup")).toBeTruthy();
+    expect(screen.getByText(/confirmed when a partner accepts/)).toBeTruthy();
+    expect(screen.getByText("1.2 km from pickup")).toBeTruthy();
   });
   it("posts pickup coordinates and refreshes current availability", async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ vehicles: [nearbyCar] }) });
@@ -67,7 +67,7 @@ describe("vehicle search results", () => {
       body: JSON.stringify({ latitude: 0, longitude: 6.6, vehicleType: "car" }),
     }));
     fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ vehicles: [] }) });
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh nearby vehicles" }));
     expect(screen.queryByText("City Car")).toBeNull();
     expect(await screen.findByText("No nearby car vehicles")).toBeTruthy();
   });
@@ -75,11 +75,25 @@ describe("vehicle search results", () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ vehicles: [nearbyCar] }) });
     vi.stubGlobal("fetch", fetch);
     const { rerender } = render(<VehicleResults type="car" pickupPosition={[36.3, 6.6]} editHref="/user/book" />);
-    expect(await screen.findByText("Fare pending")).toBeTruthy();
+    expect(await screen.findByText("Route needed")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Book" }).hasAttribute("disabled")).toBe(true);
     expect(screen.queryByText("$190.00")).toBeNull();
     rerender(<VehicleResults type="car" pickupPosition={[36.3, 6.6]} distanceKm={85} editHref="/user/book" />);
     expect(screen.getByText("$190.00")).toBeTruthy();
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("shows a partner photo, registration and dollar rates, with a fallback if the photo fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ vehicles: [{ ...nearbyCar, number: "MH12AB1234", imageUrl: "/api/vehicles/a/image" }] }) }));
+    render(<VehicleResults type="car" pickupPosition={[36.3, 6.6]} distanceKm={10} editHref="/user/book" />);
+    const photo = await screen.findByRole("img", { name: "City Car" });
+    expect(photo.getAttribute("src")).toBe("/api/vehicles/a/image");
+    expect(screen.getByText("MH12AB1234")).toBeTruthy();
+    expect(screen.getByText("$2.00")).toBeTruthy();
+    expect(screen.getByText("$40.00")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Book a car trip" }).getAttribute("href")).toBe("#trip-request");
+    fireEvent.error(photo);
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.getByText("Photo coming soon")).toBeTruthy();
   });
   it("cancels a stale pickup search and ignores its late response", async () => {
     let resolveOld!: (response: unknown) => void;

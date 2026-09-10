@@ -9,6 +9,7 @@ import {
 import { randomUUID } from "node:crypto";
 
 const PARTNER_DOCUMENT_PREFIX = "partner-documents/";
+const VEHICLE_IMAGE_KEY_PATTERN = /^vehicle-images\/[a-zA-Z0-9_-]+\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/;
 const DEFAULT_TIGRIS_ENDPOINT = "https://t3.storage.dev";
 const TIGRIS_OBJECT_KEY_PATTERN =
   /^partner-documents\/[a-zA-Z0-9_-]+\/(?:government-id|driving-license|registration-certificate)\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:heic|heif|jpg|pdf|png|webp)$/;
@@ -147,3 +148,26 @@ export const deleteTigrisObjects = async (objectKeys: string[]) => {
     ),
   );
 };
+
+export const isVehicleImageKey = (value: unknown): value is string =>
+  typeof value === "string" && VEHICLE_IMAGE_KEY_PATTERN.test(value);
+
+export async function uploadVehicleImage(file: Blob, ownerId: string, contentType: string) {
+  const key = `vehicle-images/${ownerId.replace(/[^a-zA-Z0-9_-]/g, "_")}/${randomUUID()}.${getSafeExtension(contentType)}`;
+  const body = Buffer.from(await file.arrayBuffer());
+  await getTigrisClient().send(new PutObjectCommand({
+    Bucket: getBucketName(), Key: key, Body: body, ContentLength: body.length,
+    ContentType: contentType, CacheControl: "private, max-age=300",
+  }));
+  return key;
+}
+
+export async function getVehicleImage(key: string) {
+  if (!isVehicleImageKey(key)) throw new Error("Invalid vehicle image reference");
+  return getTigrisClient().send(new GetObjectCommand({ Bucket: getBucketName(), Key: key }));
+}
+
+export async function deleteVehicleImage(key: string) {
+  if (!isVehicleImageKey(key)) return;
+  await getTigrisClient().send(new DeleteObjectCommand({ Bucket: getBucketName(), Key: key }));
+}

@@ -7,6 +7,8 @@ export type NearbyVehicle = {
   id: string;
   type: VehicleType;
   model: string;
+  number?: string;
+  imageUrl?: string;
   baseFare: number;
   pricePerKm: number;
   waitingCharge: number;
@@ -19,6 +21,8 @@ export function isNearbyVehicle(value: unknown): value is NearbyVehicle {
   const vehicle = value as Partial<NearbyVehicle>;
   return typeof vehicle.id === "string" && vehicle.id.length > 0
     && typeof vehicle.model === "string" && vehicle.model.trim().length > 0
+    && (vehicle.number === undefined || typeof vehicle.number === "string")
+    && (vehicle.imageUrl === undefined || typeof vehicle.imageUrl === "string")
     && typeof vehicle.type === "string" && isVehicleType(vehicle.type)
     && isBaseFareValid(vehicle.baseFare) && isPricePerKmValid(vehicle.pricePerKm)
     && isWaitingChargeValid(vehicle.waitingCharge) && vehicle.currency === "USD"

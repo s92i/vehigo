@@ -26,4 +26,5 @@
 .request small { font-size: 11px; color: #708274; }
 .error { border-radius: 10px; background: #fff2e8; color: #864222; padding: 12px 15px; margin: 14px 0; font-size: 13px; }
 .notice { border-radius: 10px; background: #e8f5df; color: #285635; padding: 12px 15px; margin: 14px 0; font-size: 13px; }
+.historyLink { display: inline-block; margin-top: 10px; font-size: 12px; text-decoration: underline; text-underline-offset: 4px; }
 @media(max-width: 760px) { .columns { grid-template-columns: 1fr; gap: 20px; } .panel { padding: 20px; } .settings { padding: 16px; } }

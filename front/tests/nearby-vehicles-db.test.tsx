@@ -65,7 +65,7 @@ it.skipIf(process.env.RUN_NEARBY_DB_TESTS !== "1")("filters and ranks nearby veh
     expect(nearby[0].pickupDistanceKm).toBeLessThan(1);
     expect(nearby[1].pickupDistanceKm).toBeGreaterThan(nearby[0].pickupDistanceKm);
     expect(nearby[0].id).toBe(String(fixtures[1].vehicle._id));
-    expect(Object.keys(nearby[0]).sort()).toEqual(["id", "model", "type", "baseFare", "pricePerKm", "waitingCharge", "currency", "pickupDistanceKm"].sort());
+    expect(Object.keys(nearby[0]).sort()).toEqual(["id", "model", "number", "type", "baseFare", "pricePerKm", "waitingCharge", "currency", "pickupDistanceKm"].sort());
     expect(await search("truck")).toEqual([]);
     expect(await search("car", 0, 0)).toEqual([]);
 

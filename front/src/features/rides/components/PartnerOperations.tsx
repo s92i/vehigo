@@ -1,6 +1,7 @@
 "use client";
 
 import { Bell, LocateFixed, MapPin, Radio, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import LocationField from "@/features/user/components/LocationField";
 import type { LocationValue } from "@/features/user/booking";
@@ -117,7 +118,7 @@ export default function PartnerOperations() {
   const position = availability?.position;
   return <section id="partner-operations" className={styles.panel} aria-labelledby="operations-title">
     <div className={styles.heading}>
-      <div><p className={styles.eyebrow}>YOUR WORKSPACE</p><h2 id="operations-title">Location & trip requests</h2></div>
+      <div><p className={styles.eyebrow}>YOUR WORKSPACE</p><h2 id="operations-title">Location & trip requests</h2><Link className={styles.historyLink} href="/partner/trips">View trip history →</Link></div>
       <span className={styles.badge} data-online={!!availability?.online && !feedError}><Radio size={14} />{feedError ? "Connection interrupted" : !feed ? "Connecting…" : feed.active ? "On a trip" : availability?.online ? "Online · Receiving requests" : "Offline"}</span>
     </div>
     <p className={styles.muted}>Match with riders within {NEARBY_RADIUS_KM} km of your current location. Keep this dashboard open while you’re available.</p>
@@ -142,7 +143,7 @@ export default function PartnerOperations() {
       </div>
       <div>
         <div className={styles.heading}><h3>{feed?.active ? "Your current trip" : `Trip requests${feed ? ` (${feed.rides.length})` : ""}`}</h3><button className={styles.secondary} disabled={busy} onClick={() => void perform(refresh)} aria-label="Refresh trip requests"><RefreshCw size={14} /></button></div>
-        {feed?.active ? <><RideDetails ride={feed.active} /><div className={styles.actions}><button className={styles.button} disabled={busy} onClick={() => void perform(() => rideApi(`/api/rides/${feed.active!.id}`, { action: "complete" }))}>Complete trip</button><button className={styles.secondary} disabled={busy} onClick={() => void perform(() => rideApi(`/api/rides/${feed.active!.id}`, { action: "release" }))}>Cancel trip</button></div></>
+        {feed?.active ? <><RideDetails ride={feed.active} /><div className={styles.actions}><button className={styles.button} disabled={busy} onClick={() => void perform(async () => { await rideApi(`/api/rides/${feed.active!.id}`, { action: "complete" }); setNotice("Trip completed. It is now saved in your trip history."); })}>Complete trip</button><button className={styles.secondary} disabled={busy} onClick={() => void perform(() => rideApi(`/api/rides/${feed.active!.id}`, { action: "release" }))}>Cancel trip</button></div></>
           : feed?.rides.length ? feed.rides.map(ride => <div key={ride.id}><RideDetails ride={ride} /><p className={styles.muted}>Available until {new Date(ride.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p><button className={styles.button} disabled={busy || !!feedError} onClick={() => void perform(async () => { await rideApi(`/api/rides/${ride.id}`, { action: "accept" }); setNotice("Trip accepted. Contact the rider to arrange pickup."); })}>Accept trip</button></div>)
           : <div className={styles.empty}><Bell size={28} strokeWidth={1.4} /><h3>{!feed ? "Loading requests…" : availability?.online ? "Waiting for nearby riders" : "Go online to receive trips"}</h3><p className={styles.muted}>{availability?.online ? `New ${availability.vehicleType} requests appear here automatically when their pickup is within ${NEARBY_RADIUS_KM} km. Matching vehicle types must also be in the same area.` : "Set your location and availability. An approved listing alone doesn’t make you available for a trip."}</p></div>}
         <div className={styles.actions}><button className={styles.secondary} onClick={async () => {

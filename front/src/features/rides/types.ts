@@ -7,6 +7,10 @@ export type RideView = {
   drop: LocationValue;
   status: "pending" | "accepted" | "completed" | "cancelled" | "expired";
   expiresAt: string;
+  createdAt?: string;
+  acceptedAt?: string;
+  completedAt?: string;
+  cancelledAt?: string;
   distanceKm: number;
   pickupDistanceKm?: number;
   estimatedFare?: number;
@@ -16,6 +20,7 @@ export type RideView = {
   vehicleNumber?: string;
   contact?: string;
 };
+export type TripHistoryPage = { rides: RideView[]; nextCursor: string | null };
 export type PartnerFeed = {
   availability: { online: boolean; enabled: boolean; mode: "live" | "manual"; label: string; position: [number, number] | null; updatedAt: string | null; vehicleType: string | null; reason: string };
   rides: RideView[];

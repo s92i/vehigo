@@ -25,7 +25,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         throw new RideError("This trip is no longer available in your area. Refresh your requests.", 409);
       }
       const updated = await Ride.findOneAndUpdate({ _id: id, status: "pending", expiresAt: { $gt: new Date() } }, { $set: {
-        status: "accepted", partner: user._id, partnerName: user.name, vehicleModel: vehicle.model, vehicleNumber: vehicle.number,
+        status: "accepted", acceptedAt: new Date(), partner: user._id, partnerName: user.name, vehicleModel: vehicle.model, vehicleNumber: vehicle.number,
         estimatedFare: Math.round((vehicle.baseFare + vehicle.pricePerKm * ride.distanceKm) * 100) / 100, waitingCharge: vehicle.waitingCharge,
       } }, { returnDocument: "after", runValidators: true }).lean();
       if (!updated) throw new RideError("Another partner accepted this trip, or the rider cancelled it.", 409);
@@ -34,8 +34,22 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const filter = action === "cancel"
       ? { _id: id, rider: user._id, status: { $in: ["pending" as const, "accepted" as const] } }
       : { _id: id, partner: user._id, status: "accepted" as const };
-    const updated = await Ride.findOneAndUpdate(filter, { $set: { status: action === "complete" ? "completed" : "cancelled" } }, { returnDocument: "after" }).lean();
+    const updated = await Ride.findOneAndUpdate(filter, { $set: {
+      status: action === "complete" ? "completed" : "cancelled",
+      ...(action === "complete" ? { completedAt: new Date() } : { cancelledAt: new Date() }),
+    } }, { returnDocument: "after" }).lean();
     if (!updated) throw new RideError("This trip has already changed. Refresh to see its status.", 409);
     return json({ ride: presentRide(updated, action !== "cancel") });
+  } catch (error) { return failure(error); }
+}
+
+export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await currentUser("user");
+    const { id } = await context.params;
+    if (!isValidObjectId(id)) throw new RideError("Trip not found.", 404);
+    const ride = await Ride.findOne({ _id: id, rider: user._id }).lean();
+    if (!ride) throw new RideError("Trip not found.", 404);
+    return json({ ride: presentRide(ride) });
   } catch (error) { return failure(error); }
 }

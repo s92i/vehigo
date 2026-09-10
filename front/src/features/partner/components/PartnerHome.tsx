@@ -10,6 +10,7 @@ import VehicleIcon from "@/features/user/components/VehicleIcon";
 import PricingForm from "@/features/partner/onboarding/components/PricingForm";
 import PartnerOperations from "@/features/rides/components/PartnerOperations";
 import styles from "./partner-home.module.css";
+import VehiclePhotoManager from "./VehiclePhotoManager";
 
 const currencyFormatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -76,6 +77,7 @@ export default function PartnerHome({ user, onViewOnboarding }: {
                     <p className={styles.listingNote}>{live ? "Your approved vehicle is published on Vehigo." : "Your listing is not currently live."}</p>
                   </div>
                 </div>
+                <VehiclePhotoManager imageUrl={details.vehicle.imageUrl} />
                 <div className={styles.fareHeading}><h3>Current fares</h3><span>USD</span></div>
                 <dl className={styles.fares}>
                   <div><dt>Base fare</dt><dd>{money(details.pricing.baseFare)}</dd><span>per trip</span></div>

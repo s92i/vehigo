@@ -11,6 +11,8 @@ export default function Footer({ showExplore = true }: { showExplore?: boolean }
             <p className="mt-3 max-w-xs text-xs leading-7 text-[#b7ccc1]">For the everyday and the out of the ordinary.<br />Your next journey starts with a choice.</p>
           </div>
           {showExplore && <nav aria-label="Footer navigation" className="flex flex-wrap gap-7 text-xs text-[#d3e3d9]">
+            <Link href="/services" className="flex items-center gap-2 py-2 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300">Our Services <ArrowUpRight size={14} aria-hidden="true" /></Link>
+            <Link href="/about" className="flex items-center gap-2 py-2 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300">About Us <ArrowUpRight size={14} aria-hidden="true" /></Link>
             <Link href="/#vehicle-categories" className="flex items-center gap-2 py-2 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300">Explore vehicles <ArrowUpRight size={14} aria-hidden="true" /></Link>
             <Link href="/#how-it-works" className="flex items-center gap-2 py-2 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300">How it works <ArrowUpRight size={14} aria-hidden="true" /></Link>
           </nav>}

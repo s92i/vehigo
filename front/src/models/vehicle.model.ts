@@ -8,6 +8,7 @@ export interface IVehicle {
   model: string;
   number: string;
   imageUrl?: string;
+  imageObjectKey?: string;
   baseFare?: number;
   pricePerKm?: number;
   waitingCharge?: number;
@@ -58,6 +59,7 @@ const vehicleSchema = new mongoose.Schema<IVehicle>(
       trim: true,
     },
     imageUrl: String,
+    imageObjectKey: String,
     baseFare: {
       type: Number,
       min: 20,
