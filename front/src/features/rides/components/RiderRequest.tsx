@@ -9,6 +9,7 @@ import type { BookingDraft } from "@/features/user/booking";
 import RideDetails from "./RideDetails";
 import TripCompletion from "./TripCompletion";
 import Checkout from "./Checkout";
+import RideChat from "./RideChat";
 import styles from "./rides.module.css";
 
 const messages = {
@@ -98,6 +99,7 @@ export default function RiderRequest({ trip, routeReady, historyOnly = false, ac
       : ride?.status === "expired" ? "No partner accepted this request in time. You can try again with a new trip."
       : rideId ? "Your saved trip details will appear here once loaded." : "Send a request to available partners with your selected vehicle type. Searching for vehicles alone does not notify a driver."}</p>
     {ride && <RideDetails ride={ride} />}
+    {ride && <RideChat ride={ride} role="user" />}
     {error && <p role="alert" className={styles.error}>{error}</p>}
     <div className={styles.actions}>
       {active ? <button className={styles.secondary} disabled={busy} onClick={() => void act("cancel")}>{busy ? "Updating…" : "Cancel request"}</button>

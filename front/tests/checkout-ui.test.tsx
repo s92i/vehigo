@@ -18,7 +18,8 @@ describe("checkout", () => {
     render(<Checkout ride={ride} onChange={vi.fn()} />);
     expect(screen.getByText("City centre")).toBeTruthy();
     expect(screen.getByText("Airport")).toBeTruthy();
-    expect(screen.getByText("Test Partner")).toBeTruthy();
+    expect(screen.getAllByText("Test Partner")).toHaveLength(2); // Ride summary and chat recipient.
+    expect(screen.getByRole("button", { name: "Chat with partner" })).toBeTruthy();
     expect(screen.getByText("$45.00")).toBeTruthy();
     expect(screen.getByText("$20.00")).toBeTruthy();
     expect(screen.getByText("$25.00")).toBeTruthy();

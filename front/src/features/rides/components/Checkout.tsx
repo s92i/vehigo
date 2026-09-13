@@ -8,6 +8,7 @@ import { VEHICLE_OPTIONS } from "@/features/user/booking";
 import { rideApi } from "../client";
 import type { RideView } from "../types";
 import { fare } from "./RideDetails";
+import RideChat from "./RideChat";
 import styles from "./checkout.module.css";
 
 type Props = { ride: RideView; onChange: (ride: RideView) => void; onBusyChange?: (busy: boolean) => void };
@@ -78,6 +79,7 @@ export default function Checkout({ ride, onChange, onBusyChange }: Props) {
           <div><dt>Waiting, if applicable</dt><dd>{fare(ride.waitingCharge ?? 0)}/min</dd></div>
         </dl><p>Waiting and any additional charges are excluded from this estimate and settled separately with your partner.</p></details>
         <div className={styles.total}><div><p className={styles.eyebrow}>ESTIMATED TOTAL</p><p>Includes base fare + distance</p></div><div className={styles.amount}>{hasFare ? fare(ride.estimatedFare!) : "Pending"}<small>USD</small></div></div>
+        <RideChat ride={ride} role="user" />
       </section>
 
       <section className={`${styles.card} ${styles.paymentCard}`} aria-labelledby="payment-title">

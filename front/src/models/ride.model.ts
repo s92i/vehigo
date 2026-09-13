@@ -1,5 +1,8 @@
 import { Schema, model, models, type Model, type Types } from "mongoose";
 import type { VehicleType } from "@/features/partner/onboarding/validation";
+import { MAX_CHAT_LENGTH, type ChatRole } from "@/features/rides/chat";
+
+export type StoredChatMessage = { id: string; role: ChatRole; text: string; createdAt: Date };
 
 export interface IRide {
   _id: Types.ObjectId;
@@ -37,7 +40,18 @@ export interface IRide {
   stripePaymentIntent?: string;
   stripeRefundId?: string;
   paidAt?: Date;
+  chatMessages?: StoredChatMessage[];
+  chatUserSentAt?: Date;
+  chatPartnerSentAt?: Date;
+  chatUserSuggestedAt?: Date;
+  chatPartnerSuggestedAt?: Date;
 }
+const chatMessage = new Schema<StoredChatMessage>({
+  id: { type: String, required: true },
+  role: { type: String, enum: ["user", "partner"], required: true },
+  text: { type: String, required: true, maxlength: MAX_CHAT_LENGTH },
+  createdAt: { type: Date, required: true },
+}, { _id: false });
 const point = new Schema({ type: { type: String, enum: ["Point"], default: "Point" }, coordinates: { type: [Number], required: true } }, { _id: false });
 const schema = new Schema<IRide>({
   rider: { type: Schema.Types.ObjectId, required: true, ref: "User" },
@@ -56,6 +70,9 @@ const schema = new Schema<IRide>({
   paymentStatus: { type: String, enum: ["unpaid", "pending", "paid", "refund_pending", "refunded"] },
   checkoutConfirmedAt: Date, paymentAmount: Number, paymentAttempt: String, paymentAttemptAt: Date,
   stripeSessionId: String, stripePaymentIntent: String, stripeRefundId: String, paidAt: Date,
+  chatMessages: { type: [chatMessage], default: undefined },
+  chatUserSentAt: Date, chatPartnerSentAt: Date,
+  chatUserSuggestedAt: Date, chatPartnerSuggestedAt: Date,
 }, { timestamps: true });
 schema.index({ pickup: "2dsphere", vehicleType: 1, status: 1 });
 schema.index({ rider: 1, requestKey: 1 }, { unique: true });

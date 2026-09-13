@@ -9,6 +9,7 @@ import { NEARBY_RADIUS_KM } from "@/features/user/nearby-vehicles";
 import { rideApi } from "../client";
 import type { PartnerFeed } from "../types";
 import RideDetails from "./RideDetails";
+import RideChat from "./RideChat";
 import styles from "./rides.module.css";
 
 function locate(): Promise<LocationValue> {
@@ -146,6 +147,7 @@ export default function PartnerOperations() {
         {feed?.active ? <><RideDetails ride={feed.active} /><div className={styles.actions}><button className={styles.button} disabled={busy} onClick={() => void perform(async () => { await rideApi(`/api/rides/${feed.active!.id}`, { action: "complete" }); setNotice("Trip completed. It is now saved in your trip history."); })}>Complete trip</button><button className={styles.secondary} disabled={busy} onClick={() => void perform(() => rideApi(`/api/rides/${feed.active!.id}`, { action: "release" }))}>Cancel trip</button></div></>
           : feed?.rides.length ? feed.rides.map(ride => <div key={ride.id}><RideDetails ride={ride} /><p className={styles.muted}>Available until {new Date(ride.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p><button className={styles.button} disabled={busy || !!feedError} onClick={() => void perform(async () => { await rideApi(`/api/rides/${ride.id}`, { action: "accept" }); setNotice("Trip accepted. Contact the rider to arrange pickup."); })}>Accept trip</button></div>)
           : <div className={styles.empty}><Bell size={28} strokeWidth={1.4} /><h3>{!feed ? "Loading requests…" : availability?.online ? "Waiting for nearby riders" : "Go online to receive trips"}</h3><p className={styles.muted}>{availability?.online ? `New ${availability.vehicleType} requests appear here automatically when their pickup is within ${NEARBY_RADIUS_KM} km. Matching vehicle types must also be in the same area.` : "Set your location and availability. An approved listing alone doesn’t make you available for a trip."}</p></div>}
+        {feed?.active && <RideChat ride={feed.active} role="partner" />}
         <div className={styles.actions}><button className={styles.secondary} onClick={async () => {
           if (typeof Notification === "undefined") { setNotice("Browser alerts aren’t supported here. New requests still appear in this inbox."); return; }
           const permission = await Notification.requestPermission();

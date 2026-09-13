@@ -6,13 +6,13 @@ import type { IRide } from "@/models/ride.model";
 export class RideError extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
-export async function currentUser(role: "user" | "partner") {
+export async function currentUser(role?: "user" | "partner") {
   const session = await auth();
   if (!session?.user?.email) throw new RideError("Please sign in again.", 401);
   await connectDb();
   const user = await User.findOne({ email: session.user.email.trim().toLowerCase() });
   if (!user) throw new RideError("Account not found.", 401);
-  if (user.role !== role) throw new RideError(`${role === "partner" ? "Partner" : "Rider"} account required.`, 403);
+  if (role ? user.role !== role : !["user", "partner"].includes(user.role)) throw new RideError(`${role === "partner" ? "Partner" : "Rider"} account required.`, 403);
   return user;
 }
 export const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
