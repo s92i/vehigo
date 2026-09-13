@@ -1,193 +1,34 @@
 "use client";
+import { useState } from "react";
+import { Activity, CalendarDays, Car, LayoutDashboard, ShieldCheck } from "lucide-react";
+import ReviewCentre from "./ReviewCentre";
+import Overview from "../operations/Overview";
+import RideExplorer from "../operations/RideExplorer";
+import GlobalActivity from "../operations/GlobalActivity";
+import RideInspector from "../operations/RideInspector";
+import styles from "../operations/operations.module.css";
 
-import axios from "axios";
-import {
-  Car,
-  CheckCircle2,
-  Clock,
-  LoaderCircle,
-  Users,
-  Video,
-  XCircle,
-} from "lucide-react";
-import { useEffect, useState } from "react";
-import Kpi from "./Kpi";
-import TabButton from "./TabButton";
-import { AnimatePresence, motion } from "motion/react";
-import ContentList, { type ContentListItem } from "./ContentList";
-
-type Stats = {
-  totalApprovedPartners: number;
-  totalPartners: number;
-  totalPendingPartners: number;
-  totalRejectedPartners: number;
-};
-
-type Tab = "kyc" | "partner" | "vehicle";
-
-type DashboardResponse = {
-  stats: Stats;
-  pendingPartnerReviews: ContentListItem[];
-  pendingVehicleReviews: ContentListItem[];
-};
-
-type VideoKycListItem = ContentListItem & {
-  videoKycStatus: "pending" | "in_progress";
-};
-
-function AdminDashboard() {
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [activeTab, setActiveTab] = useState<Tab>("partner");
-  const [partnerReviews, setPartnerReviews] = useState<ContentListItem[]>([]);
-  const [pendingKyc, setPendingKyc] = useState<VideoKycListItem[]>([]);
-  const [vehicleReviews, setVehicleReviews] = useState<ContentListItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-
-    Promise.all([
-      axios.get<DashboardResponse>("/api/admin/dashboard", {
-        signal: controller.signal,
-      }),
-      axios.get<VideoKycListItem[]>("/api/admin/video-kyc/pending", {
-        signal: controller.signal,
-      }),
-    ])
-      .then(([dashboardResponse, videoKycResponse]) => {
-        setStats(dashboardResponse.data.stats);
-        setPartnerReviews(dashboardResponse.data.pendingPartnerReviews);
-        setVehicleReviews(dashboardResponse.data.pendingVehicleReviews);
-        setPendingKyc(videoKycResponse.data);
-      })
-      .catch((requestError: unknown) => {
-        if (!axios.isCancel(requestError)) {
-          console.error("Unable to load the admin dashboard", requestError);
-          setError("Unable to load the admin dashboard.");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, []);
-
-  return (
-    <div className="min-h-screen bg-linear-to-br from-gray-100 to-gray-200">
-      <main className="mx-auto max-w-7xl space-y-8 px-4 pb-12 pt-28 sm:px-6 sm:pb-16 lg:space-y-12">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-gray-400">
-              Admin workspace
-            </p>
-            <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
-              Review centre
-            </h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-gray-500">
-              Move partner applications, identity calls, and vehicles through one clear approval flow.
-            </p>
-          </div>
-          <span className="inline-flex w-fit rounded-full bg-black px-4 py-2 text-xs font-semibold text-white">
-            {partnerReviews.length + pendingKyc.length + vehicleReviews.length} pending reviews
-          </span>
-        </header>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-6">
-          <Kpi
-            label="Total Partners"
-            value={stats?.totalPartners ?? "—"}
-            icon={<Users />}
-            variant="totalPartners"
-          />
-          <Kpi
-            label="Approved Partners"
-            value={stats?.totalApprovedPartners ?? "—"}
-            icon={<CheckCircle2 />}
-            variant="approved"
-          />
-          <Kpi
-            label="Pending Partners"
-            value={stats?.totalPendingPartners ?? "—"}
-            icon={<Clock />}
-            variant="pending"
-          />
-          <Kpi
-            label="Rejected Partners"
-            value={stats?.totalRejectedPartners ?? "—"}
-            icon={<XCircle />}
-            variant="rejected"
-          />
-        </div>
-        <div className="bg-white rounded-2xl p-2 shadow-lg border border-gray-100 flex flex-wrap gap-2">
-          <TabButton
-            active={activeTab === "partner"}
-            count={partnerReviews.length}
-            icon={<Users size={15} />}
-            onClick={() => setActiveTab("partner")}
-          >
-            Pending Partner Reviews
-          </TabButton>
-          <TabButton
-            active={activeTab === "kyc"}
-            count={pendingKyc.length}
-            icon={<Video size={15} />}
-            onClick={() => setActiveTab("kyc")}
-          >
-            Pending Video KYC
-          </TabButton>
-          <TabButton
-            active={activeTab === "vehicle"}
-            count={vehicleReviews.length}
-            icon={<Car size={15} />}
-            onClick={() => setActiveTab("vehicle")}
-          >
-            Pending Vehicle Reviews
-          </TabButton>
-        </div>
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            className="space-y-3"
-          >
-            {loading ? (
-              <div
-                className="flex min-h-48 items-center justify-center gap-3 rounded-2xl border border-gray-100 bg-white text-sm font-medium text-gray-500 shadow-sm"
-                role="status"
-              >
-                <LoaderCircle className="animate-spin" size={20} />
-                Loading review queues…
-              </div>
-            ) : error ? (
-              <div
-                className="min-h-48 rounded-2xl border border-red-100 bg-red-50 px-6 py-16 text-center text-sm text-red-700"
-                role="alert"
-              >
-                {error}
-              </div>
-            ) : (
-              <>
-                {activeTab === "partner" && (
-                  <ContentList data={partnerReviews} type="partner" />
-                )}
-                {activeTab === "kyc" && (
-                  <ContentList data={pendingKyc} type="kyc" />
-                )}
-                {activeTab === "vehicle" && (
-                  <ContentList data={vehicleReviews} type="vehicle" />
-                )}
-              </>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </main>
+type Tab = "overview" | "rides" | "activity" | "reviews";
+export default function AdminDashboard() {
+  const [tab, setTab] = useState<Tab>("overview");
+  const [range, setRange] = useState("30");
+  const [rideId, setRideId] = useState<string>();
+  const [initialFilters, setInitialFilters] = useState({ status: "all", payment: "all" });
+  function navigate(next: Tab, status = "all", payment = "all", live = false) {
+    setInitialFilters({ status, payment });
+    if (live) setRange("all");
+    setTab(next);
+  }
+  const tabs = [{ id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "rides", label: "Ride explorer", icon: Car }, { id: "activity", label: "Global activity", icon: Activity }, { id: "reviews", label: "Review centre", icon: ShieldCheck }] as const;
+  return <main className={styles.page}><div className={styles.shell}>
+    <header className={styles.header}><div><p className={styles.eyebrow}>ADMIN WORKSPACE</p><h1>Your platform, at a glance.</h1><p>Every ride, every update. A clear view of what’s happening across Vehigo.</p></div>{tab !== "reviews" && <label className={styles.dateSelect}><CalendarDays size={16} /><span className={styles.srOnly}>Date range</span><select value={range} onChange={event => setRange(event.target.value)}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="all">All time</option></select></label>}</header>
+    <div className={styles.tabs} role="tablist" aria-label="Admin workspace">{tabs.map(({ id, label, icon: Icon }) => <button key={id} id={`admin-tab-${id}`} role="tab" aria-selected={tab === id} aria-controls="admin-panel" tabIndex={tab === id ? 0 : -1} onClick={() => navigate(id)} onKeyDown={event => { const index = tabs.findIndex(item => item.id === id); const target = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null; if (target !== null) { event.preventDefault(); navigate(tabs[target].id); document.getElementById(`admin-tab-${tabs[target].id}`)?.focus(); } }}><Icon size={16} />{label}</button>)}</div>
+    <div id="admin-panel" role="tabpanel" aria-labelledby={`admin-tab-${tab}`}>
+      {tab === "overview" && <Overview range={range} onOpen={setRideId} onNavigate={navigate} />}
+      {tab === "rides" && <RideExplorer key={`${range}:${initialFilters.status}:${initialFilters.payment}`} range={range} initialStatus={initialFilters.status} initialPayment={initialFilters.payment} onOpen={setRideId} />}
+      {tab === "activity" && <GlobalActivity key={range} range={range} onOpen={setRideId} />}
+      {tab === "reviews" && <ReviewCentre />}
     </div>
-  );
+    {rideId && <RideInspector key={rideId} id={rideId} onClose={() => setRideId(undefined)} />}
+  </div></main>;
 }
-
-export default AdminDashboard;

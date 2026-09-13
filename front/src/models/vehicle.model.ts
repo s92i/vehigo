@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { reviewActivitySchema, type ReviewActivity } from "./review-activity";
 
 type vehicleType = "bike" | "car" | "loading" | "truck" | "auto";
 
@@ -21,6 +22,7 @@ export interface IVehicle {
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
+  reviewActivity?: ReviewActivity[];
 }
 
 const hasAtMostTwoDecimalPlaces = (value: number) =>
@@ -39,6 +41,7 @@ const vehicleSchema = new mongoose.Schema<IVehicle>(
       required: true,
       unique: true,
     },
+    reviewActivity: { type: [reviewActivitySchema], default: undefined },
     type: {
       type: String,
       enum: ["bike", "car", "loading", "truck", "auto"],

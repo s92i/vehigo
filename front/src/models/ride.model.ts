@@ -25,6 +25,18 @@ export interface IRide {
   partnerName?: string;
   estimatedFare?: number;
   waitingCharge?: number;
+  baseFare?: number;
+  pricePerKm?: number;
+  paymentMethod?: "cash" | "card";
+  paymentStatus?: "unpaid" | "pending" | "paid" | "refund_pending" | "refunded";
+  checkoutConfirmedAt?: Date;
+  paymentAmount?: number;
+  paymentAttempt?: string;
+  paymentAttemptAt?: Date;
+  stripeSessionId?: string;
+  stripePaymentIntent?: string;
+  stripeRefundId?: string;
+  paidAt?: Date;
 }
 const point = new Schema({ type: { type: String, enum: ["Point"], default: "Point" }, coordinates: { type: [Number], required: true } }, { _id: false });
 const schema = new Schema<IRide>({
@@ -39,6 +51,11 @@ const schema = new Schema<IRide>({
   expiresAt: { type: Date, required: true },
   acceptedAt: Date, completedAt: Date, cancelledAt: Date,
   vehicleModel: String, vehicleNumber: String, partnerName: String, estimatedFare: Number, waitingCharge: Number,
+  baseFare: Number, pricePerKm: Number,
+  paymentMethod: { type: String, enum: ["cash", "card"] },
+  paymentStatus: { type: String, enum: ["unpaid", "pending", "paid", "refund_pending", "refunded"] },
+  checkoutConfirmedAt: Date, paymentAmount: Number, paymentAttempt: String, paymentAttemptAt: Date,
+  stripeSessionId: String, stripePaymentIntent: String, stripeRefundId: String, paidAt: Date,
 }, { timestamps: true });
 schema.index({ pickup: "2dsphere", vehicleType: 1, status: 1 });
 schema.index({ rider: 1, requestKey: 1 }, { unique: true });

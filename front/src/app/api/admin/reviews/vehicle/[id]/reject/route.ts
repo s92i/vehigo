@@ -82,6 +82,7 @@ export async function POST(
           reviewedAt: new Date(),
           status: "rejected",
         },
+        $push: { reviewActivity: { kind: "vehicle", outcome: "rejected", at: new Date(), actor: session.user.email, reason } },
       },
       { new: true },
     )

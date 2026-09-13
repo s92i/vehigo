@@ -1,4 +1,5 @@
 import { Document, Model, model, models, Schema } from "mongoose";
+import { reviewActivitySchema, type ReviewActivity } from "./review-activity";
 
 export type VideoKycStatus =
   | "not_required"
@@ -41,6 +42,7 @@ export interface IUser extends Document {
   rejectionReason?: string;
   createdAt: Date;
   updatedAt: Date;
+  reviewActivity?: ReviewActivity[];
 }
 
 const pointSchema = new Schema({
@@ -143,6 +145,7 @@ const userSchema = new Schema<IUser>(
       default: false,
       index: true,
     },
+    reviewActivity: { type: [reviewActivitySchema], default: undefined },
     acceptingTrips: { type: Boolean, default: false },
     availableUntil: Date,
     locationMode: { type: String, enum: ["live", "manual"], default: "live" },

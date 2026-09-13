@@ -23,7 +23,7 @@ export default function TripCompletion({ ride }: { ride: RideView }) {
         <div><dt>Trip reference</dt><dd className={styles.reference}>{ride.id}</dd></div>
       </dl>
       <div className={styles.total}><div><strong>Estimated trip fare</strong><p>USD · Excludes waiting and additional charges</p></div><b>{ride.estimatedFare === undefined ? "Unavailable" : fare(ride.estimatedFare)}</b></div>
-      <p className={styles.note}>This is your saved fare estimate, not a payment receipt.</p>
+      <p className={styles.note}>{ride.paymentStatus === "paid" ? `Paid online: ${fare(ride.paymentAmount ?? ride.estimatedFare ?? 0)} USD. Waiting and additional charges are settled separately.` : ride.paymentMethod === "cash" ? "Cash payment selected. Settle your fare and any waiting or additional charges directly with your partner. This summary does not confirm cash was collected." : "This is your saved fare estimate, not a payment receipt."}</p>
     </div>
     <div className={styles.completionActions}><Link href="/user/book" className={styles.primary}>Book another trip<ArrowRight size={16} /></Link><Link href="/user/trips" className={styles.secondary}>My trips</Link></div>
   </section>;

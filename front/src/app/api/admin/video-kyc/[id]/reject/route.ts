@@ -64,6 +64,7 @@ export async function POST(
           videoKycRejectionReason: reason,
           videoKycStatus: "rejected",
         },
+        $push: { reviewActivity: { kind: "identity", outcome: "rejected", at: new Date(), actor: session.user.email, reason } },
       },
       { new: true },
     )

@@ -40,6 +40,9 @@ export function presentRide(ride: IRide, includeContact = false) {
     cancelledAt: ride.cancelledAt ?? (ride.status === "cancelled" ? ride.updatedAt : undefined),
     vehicleModel: ride.vehicleModel, vehicleNumber: ride.vehicleNumber, partnerName: ride.partnerName,
     estimatedFare: ride.estimatedFare, waitingCharge: ride.waitingCharge,
+    baseFare: ride.baseFare, pricePerKm: ride.pricePerKm,
+    paymentMethod: ride.paymentMethod, paymentStatus: ride.paymentStatus,
+    checkoutConfirmedAt: ride.checkoutConfirmedAt, paymentAmount: ride.paymentAmount, paidAt: ride.paidAt,
     ...(includeContact ? { contact: ride.contact } : {}),
   };
 }

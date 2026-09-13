@@ -23,7 +23,7 @@ type ValidTrip = BookingDraft & { vehicle: Exclude<BookingDraft["vehicle"], "">;
 
 function TripSearch({ trip }: { trip: ValidTrip }) {
   const router = useRouter();
-  const openTrip = useCallback((ride: RideView) => router.replace(`/user/trips/${ride.id}`), [router]);
+  const openTrip = useCallback((ride: RideView) => router.replace(`/user/checkout?rideId=${ride.id}`), [router]);
   const [routeState, setRouteState] = useState<RouteState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const editHref = `/user/book?${bookingQuery(trip)}&edit=1`;

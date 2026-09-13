@@ -82,6 +82,7 @@ export async function POST(
           videoKycStatus,
         },
         $max: { partnerOnboardingSteps: 4 },
+        $push: { reviewActivity: { kind: "partner", outcome: "approved", at: new Date(), actor: session.user.email } },
         $unset: { rejectionReason: 1, videoKycRejectionReason: 1 },
       },
       { new: true },

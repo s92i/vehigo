@@ -57,6 +57,7 @@ export async function POST(
           status: "approved",
         },
         $unset: { rejectionReason: 1 },
+        $push: { reviewActivity: { kind: "vehicle", outcome: "approved", at: new Date(), actor: session.user.email } },
       },
       { new: true },
     )

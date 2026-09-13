@@ -10,6 +10,7 @@ export default function RideDetails({ ride }: { ride: RideView }) {
     {ride.pickupDistanceKm !== undefined && <p><strong>{ride.pickupDistanceKm.toFixed(1)} km from your location</strong></p>}
     {ride.estimatedFare !== undefined && <p>Estimated fare: <strong>{fare(ride.estimatedFare)}</strong><br /><small>USD · Waiting: {fare(ride.waitingCharge ?? 0)}/min. Additional charges excluded.</small></p>}
     {ride.partnerName && <p>{ride.partnerName} · {ride.vehicleModel} · {ride.vehicleNumber}</p>}
+    {ride.paymentMethod && <p><strong>{ride.paymentStatus === "paid" ? "Paid online" : ride.paymentStatus === "refunded" ? "Online payment refunded" : ride.paymentStatus === "refund_pending" ? "Payment cancellation or refund processing" : ride.paymentMethod === "cash" ? "Cash · Pay after the ride" : "Online payment pending"}</strong>{ride.paymentStatus === "refund_pending" && <><br /><small>We’re checking with the payment provider. Any completed charge will be refunded to the original payment method.</small></>}</p>}
     {ride.contact && <p><a href={`tel:${ride.contact}`}>Call rider: {ride.contact}</a></p>}
   </div>;
 }

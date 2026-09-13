@@ -19,8 +19,19 @@ export type RideView = {
   vehicleModel?: string;
   vehicleNumber?: string;
   contact?: string;
+  baseFare?: number;
+  pricePerKm?: number;
+  paymentMethod?: "cash" | "card";
+  paymentStatus?: "unpaid" | "pending" | "paid" | "refund_pending" | "refunded";
+  checkoutConfirmedAt?: string;
+  paymentAmount?: number;
+  paidAt?: string;
 };
 export type TripHistoryPage = { rides: RideView[]; nextCursor: string | null };
+export function needsCheckout(ride?: RideView | null) {
+  return !!ride && (ride.status === "accepted" || (ride.status === "completed"
+    && !ride.checkoutConfirmedAt && (ride.baseFare !== undefined || ride.paymentMethod !== undefined)));
+}
 export type PartnerFeed = {
   availability: { online: boolean; enabled: boolean; mode: "live" | "manual"; label: string; position: [number, number] | null; updatedAt: string | null; vehicleType: string | null; reason: string };
   rides: RideView[];

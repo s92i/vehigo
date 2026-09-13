@@ -30,6 +30,8 @@ export async function proxy(req: NextRequest) {
 
     return NextResponse.redirect(new URL("/", req.url));
   }
+  // Stripe authenticates this endpoint with its signed raw request body.
+  if (pathname === "/api/payments/webhook") return NextResponse.next();
 
   const role = session.user?.role;
 

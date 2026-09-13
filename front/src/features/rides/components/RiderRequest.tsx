@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { rideApi } from "../client";
 import type { RideView } from "../types";
+import { needsCheckout } from "../types";
 import type { BookingDraft } from "@/features/user/booking";
 import RideDetails from "./RideDetails";
 import TripCompletion from "./TripCompletion";
+import Checkout from "./Checkout";
 import styles from "./rides.module.css";
 
 const messages = {
@@ -17,9 +19,10 @@ const messages = {
   expired: "No partner accepted in time",
 };
 
-export default function RiderRequest({ trip, routeReady, historyOnly = false, activeOnly = false, rideId, onBooked, onRideChange }: {
+export default function RiderRequest({ trip, routeReady, historyOnly = false, activeOnly = false, rideId, onBooked, onRideChange, checkout = false }: {
   trip?: BookingDraft; routeReady?: boolean; historyOnly?: boolean; activeOnly?: boolean; rideId?: string;
   onBooked?: (ride: RideView) => void; onRideChange?: (ride: RideView) => void;
+  checkout?: boolean;
 }) {
   const [ride, setRide] = useState<RideView | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -30,6 +33,7 @@ export default function RiderRequest({ trip, routeReady, historyOnly = false, ac
   const mutating = useRef(false);
   const trackedRide = useRef<string | null>(null);
   const isBooking = !!trip;
+  const awaitingPayment = ride?.paymentStatus === "pending" || ride?.paymentStatus === "refund_pending";
   useEffect(() => {
     const requestVersion = version;
     let disposed = false;
@@ -51,7 +55,7 @@ export default function RiderRequest({ trip, routeReady, historyOnly = false, ac
             const active = next.status === "pending" || next.status === "accepted";
             if (active) trackedRide.current = next.id;
             if (active) onBooked?.(next);
-            ended = !!rideId && !active;
+            ended = !!rideId && !active && next.paymentStatus !== "pending" && next.paymentStatus !== "refund_pending";
           }
         }
       } catch (cause) { if (!disposed && current === version.current) { setError(cause instanceof Error ? cause.message : "Unable to load your request."); setLoaded(true); } }
@@ -59,7 +63,7 @@ export default function RiderRequest({ trip, routeReady, historyOnly = false, ac
     }
     void poll();
     return () => { disposed = true; ++requestVersion.current; clearTimeout(timer); };
-  }, [rideId, onBooked, onRideChange, isBooking]);
+  }, [rideId, onBooked, onRideChange, isBooking, awaitingPayment]);
 
   async function act(action: "request" | "cancel") {
     if (mutating.current) return;
@@ -79,6 +83,10 @@ export default function RiderRequest({ trip, routeReady, historyOnly = false, ac
   const active = ride?.status === "pending" || ride?.status === "accepted";
   if (activeOnly && !active && !error) return null;
   if (historyOnly && !ride && !error) return rideId ? <p role="status" className={styles.muted}>Loading your trip…</p> : null;
+  if (checkout && ride && needsCheckout(ride)) return <>
+    {error && <p role="alert" className={styles.error}>{error} We’ll keep trying to update your trip.</p>}
+    <Checkout ride={ride} onBusyChange={value => { mutating.current = value; ++version.current; }} onChange={next => { ++version.current; setRide(next); onRideChange?.(next); }} />
+  </>;
   if (ride?.status === "completed") return <TripCompletion ride={ride} />;
   return <section className={styles.panel} aria-label="Trip request">
     <p className={styles.eyebrow}>YOUR TRIP</p>

@@ -63,7 +63,7 @@ describe("final booking step", () => {
   });
   it("transitions from accepted to completed and stops polling the completed trip", async () => {
     vi.useFakeTimers();
-    api.mockResolvedValueOnce({ ride: { ...completed, status: "accepted" } }).mockResolvedValue({ ride: completed });
+    api.mockResolvedValueOnce({ ride: { ...completed, status: "accepted" } }).mockImplementation((url?: string) => Promise.resolve(url?.endsWith("/checkout") ? { onlineAvailable: false } : { ride: completed }));
     render(<TripExperience id={completed.id} />);
     await act(async () => {});
     expect(screen.getByText("Your partner accepted the trip")).toBeTruthy();
@@ -73,9 +73,9 @@ describe("final booking step", () => {
     expect(screen.getByText("MH12AB1234")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
     expect(screen.getByRole("link", { name: "Book another trip" }).getAttribute("href")).toBe("/user/book");
-    expect(api).toHaveBeenCalledTimes(2);
+    expect(api).toHaveBeenCalledTimes(3);
     await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
-    expect(api).toHaveBeenCalledTimes(2);
+    expect(api).toHaveBeenCalledTimes(3);
     expect(api.mock.calls[0][0]).toBe(`/api/rides/${completed.id}`);
   });
   it("restores a completed summary directly after a reload", async () => {
@@ -83,6 +83,14 @@ describe("final booking step", () => {
     render(<TripExperience id={completed.id} />);
     expect(await screen.findByRole("heading", { name: "You’ve arrived." })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Booking progress" }).querySelector('[aria-current="step"]')?.textContent).toBe("Your trip");
+  });
+  it("keeps checkout available if a new trip finishes before a payment choice was saved", async () => {
+    api.mockImplementation((url?: string) => Promise.resolve(url?.endsWith("/checkout") ? { onlineAvailable: false } : { ride: { ...completed, baseFare: 20 } }));
+    render(<TripExperience id={completed.id} />);
+    expect(await screen.findByRole("heading", { name: "Checkout" })).toBeTruthy();
+    expect(screen.getByText("Cash due to partner")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Confirm booking" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
   });
   it("allows a new booking when the latest historical trip is completed", async () => {
     api.mockResolvedValue({ rides: [completed] });
