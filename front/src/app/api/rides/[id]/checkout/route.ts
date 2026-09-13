@@ -17,7 +17,7 @@ export async function GET(_request: Request, context: Context) {
   try {
     let ride = await ownedRide(context);
     if (ride.paymentAttempt) ride = await reconcilePayment(String(ride._id));
-    return json({ ride: presentRide(ride), onlineAvailable: onlinePaymentAvailable() });
+    return json({ ride: presentRide(ride, false, true), onlineAvailable: onlinePaymentAvailable() });
   } catch (error) { return failure(error); }
 }
 
@@ -27,6 +27,6 @@ export async function POST(request: Request, context: Context) {
     const { method } = await readBody(request);
     if (method !== "cash" && method !== "card") throw new RideError("Choose cash or online payment.");
     const result = await confirmCheckout(ride, method);
-    return json({ ...result, ride: presentRide(result.ride) });
+    return json({ ...result, ride: presentRide(result.ride, false, true) });
   } catch (error) { return failure(error); }
 }

@@ -10,6 +10,7 @@ import RideDetails from "./RideDetails";
 import TripCompletion from "./TripCompletion";
 import Checkout from "./Checkout";
 import RideChat from "./RideChat";
+import RideJourney from "./RideJourney";
 import styles from "./rides.module.css";
 
 const messages = {
@@ -86,6 +87,7 @@ export default function RiderRequest({ trip, routeReady, historyOnly = false, ac
   if (historyOnly && !ride && !error) return rideId ? <p role="status" className={styles.muted}>Loading your trip…</p> : null;
   if (checkout && ride && needsCheckout(ride)) return <>
     {error && <p role="alert" className={styles.error}>{error} We’ll keep trying to update your trip.</p>}
+    <RideJourney key={ride.id} ride={ride} />
     <Checkout ride={ride} onBusyChange={value => { mutating.current = value; ++version.current; }} onChange={next => { ++version.current; setRide(next); onRideChange?.(next); }} />
   </>;
   if (ride?.status === "completed") return <TripCompletion ride={ride} />;
@@ -102,7 +104,7 @@ export default function RiderRequest({ trip, routeReady, historyOnly = false, ac
     {ride && <RideChat ride={ride} role="user" />}
     {error && <p role="alert" className={styles.error}>{error}</p>}
     <div className={styles.actions}>
-      {active ? <button className={styles.secondary} disabled={busy} onClick={() => void act("cancel")}>{busy ? "Updating…" : "Cancel request"}</button>
+      {active ? ride?.journeyStage !== "in_progress" && <button className={styles.secondary} disabled={busy} onClick={() => void act("cancel")}>{busy ? "Updating…" : "Cancel request"}</button>
         : !historyOnly && <button className={styles.button} disabled={busy || !loaded || !routeReady || !trip || !!error} onClick={() => void act("request")}>{busy ? "Sending request…" : ride ? "Request a new trip" : "Request trip"}</button>}
       {historyOnly && !active && <a className={styles.button} href="/user/book">Plan another trip</a>}
       {activeOnly && active && <Link className={styles.button} href={`/user/trips/${ride.id}`}>View current trip</Link>}

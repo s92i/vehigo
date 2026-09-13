@@ -1,6 +1,7 @@
-import { Schema, model, models, type Model, type Types } from "mongoose";
+import { Schema, model, models, deleteModel, type Model, type Types } from "mongoose";
 import type { VehicleType } from "@/features/partner/onboarding/validation";
 import { MAX_CHAT_LENGTH, type ChatRole } from "@/features/rides/chat";
+import type { JourneyStage } from "@/features/rides/journey";
 
 export type StoredChatMessage = { id: string; role: ChatRole; text: string; createdAt: Date };
 
@@ -21,6 +22,13 @@ export interface IRide {
   createdAt: Date;
   updatedAt: Date;
   acceptedAt?: Date;
+  journeyStage?: JourneyStage;
+  onWayAt?: Date;
+  arrivedAt?: Date;
+  startedAt?: Date;
+  pickupPinAttempts?: number;
+  pickupPinAttemptedAt?: Date;
+  driverLocation?: { position: [number, number]; accuracy: number; updatedAt: Date };
   completedAt?: Date;
   cancelledAt?: Date;
   vehicleModel?: string;
@@ -64,6 +72,14 @@ const schema = new Schema<IRide>({
   status: { type: String, enum: ["pending", "accepted", "completed", "cancelled", "expired"], default: "pending" },
   expiresAt: { type: Date, required: true },
   acceptedAt: Date, completedAt: Date, cancelledAt: Date,
+  journeyStage: { type: String, enum: ["accepted", "on_way", "arrived", "in_progress"] },
+  onWayAt: Date, arrivedAt: Date, startedAt: Date,
+  pickupPinAttempts: { type: Number, min: 0 }, pickupPinAttemptedAt: Date,
+  driverLocation: { type: new Schema({
+    position: { type: [Number], required: true, validate: (value: number[]) => value.length === 2 && value.every(Number.isFinite) && Math.abs(value[0]) <= 90 && Math.abs(value[1]) <= 180 },
+    accuracy: { type: Number, required: true, min: 0, validate: Number.isFinite },
+    updatedAt: { type: Date, required: true },
+  }, { _id: false }), default: undefined },
   vehicleModel: String, vehicleNumber: String, partnerName: String, estimatedFare: Number, waitingCharge: Number,
   baseFare: Number, pricePerKm: Number,
   paymentMethod: { type: String, enum: ["cash", "card"] },
@@ -81,4 +97,13 @@ schema.index({ rider: 1 }, { unique: true, partialFilterExpression: { status: { 
 schema.index({ partner: 1 }, { unique: true, partialFilterExpression: { status: "accepted" }, name: "one_active_ride_per_partner" });
 schema.index({ rider: 1, createdAt: -1 });
 schema.index({ partner: 1, status: 1, _id: -1 });
-export default (models.Ride as Model<IRide>) || model<IRide>("Ride", schema);
+// Next.js hot reload preserves Mongoose models. Reusing the pre-journey schema
+// silently strips new fields from writes, making stage buttons appear inert.
+// Bump this version whenever the Ride schema changes.
+const schemaVersion = 2;
+type RideModel = Model<IRide> & { vehigoSchemaVersion?: number };
+const cached = models.Ride as RideModel | undefined;
+if (cached && cached.vehigoSchemaVersion !== schemaVersion) deleteModel("Ride");
+const Ride = (models.Ride as RideModel) || model<IRide>("Ride", schema) as RideModel;
+Ride.vehigoSchemaVersion = schemaVersion;
+export default Ride;

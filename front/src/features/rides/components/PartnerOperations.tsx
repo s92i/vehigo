@@ -7,9 +7,10 @@ import LocationField from "@/features/user/components/LocationField";
 import type { LocationValue } from "@/features/user/booking";
 import { NEARBY_RADIUS_KM } from "@/features/user/nearby-vehicles";
 import { rideApi } from "../client";
-import type { PartnerFeed } from "../types";
+import type { PartnerFeed, RideView } from "../types";
 import RideDetails from "./RideDetails";
 import RideChat from "./RideChat";
+import PartnerJourney from "./PartnerJourney";
 import styles from "./rides.module.css";
 
 function locate(): Promise<LocationValue> {
@@ -104,6 +105,7 @@ export default function PartnerOperations() {
   }, [gpsEnabled]);
 
   async function perform(operation: () => Promise<unknown>) {
+    if (mutating.current) return;
     mutating.current = true; setBusy(true); setError(""); ++version.current;
     try { await operation(); await refresh(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Please try again."); }
@@ -114,6 +116,17 @@ export default function PartnerOperations() {
     if (!current.position) throw new Error("Select your current area from the address suggestions.");
     await rideApi("/api/partner/availability", { action: "online", mode, label: current.text, position: current.position });
     setLocationError("");
+  }
+  async function changeJourney(action: string, pin?: string) {
+    const id = feed?.active?.id;
+    if (!id) return;
+    await perform(async () => {
+      const result = await rideApi<{ ride: RideView }>(`/api/rides/${id}`, { action, ...(pin ? { pin } : {}) });
+      // Apply the persisted action response immediately, even if refreshing the
+      // rest of the dashboard fails. Never infer success from a button click.
+      setFeed(previous => previous?.active?.id === id ? { ...previous, active: result.ride.status === "accepted" ? result.ride : null } : previous);
+      setNotice(action === "complete" ? "Trip completed. It is now saved in your trip history." : "Trip updated.");
+    });
   }
   const availability = feed?.availability;
   const position = availability?.position;
@@ -144,7 +157,7 @@ export default function PartnerOperations() {
       </div>
       <div>
         <div className={styles.heading}><h3>{feed?.active ? "Your current trip" : `Trip requests${feed ? ` (${feed.rides.length})` : ""}`}</h3><button className={styles.secondary} disabled={busy} onClick={() => void perform(refresh)} aria-label="Refresh trip requests"><RefreshCw size={14} /></button></div>
-        {feed?.active ? <><RideDetails ride={feed.active} /><div className={styles.actions}><button className={styles.button} disabled={busy} onClick={() => void perform(async () => { await rideApi(`/api/rides/${feed.active!.id}`, { action: "complete" }); setNotice("Trip completed. It is now saved in your trip history."); })}>Complete trip</button><button className={styles.secondary} disabled={busy} onClick={() => void perform(() => rideApi(`/api/rides/${feed.active!.id}`, { action: "release" }))}>Cancel trip</button></div></>
+        {feed?.active ? <><RideDetails ride={feed.active} /><PartnerJourney key={feed.active.id} ride={feed.active} busy={busy} actionError={error} onAction={changeJourney} /></>
           : feed?.rides.length ? feed.rides.map(ride => <div key={ride.id}><RideDetails ride={ride} /><p className={styles.muted}>Available until {new Date(ride.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p><button className={styles.button} disabled={busy || !!feedError} onClick={() => void perform(async () => { await rideApi(`/api/rides/${ride.id}`, { action: "accept" }); setNotice("Trip accepted. Contact the rider to arrange pickup."); })}>Accept trip</button></div>)
           : <div className={styles.empty}><Bell size={28} strokeWidth={1.4} /><h3>{!feed ? "Loading requests…" : availability?.online ? "Waiting for nearby riders" : "Go online to receive trips"}</h3><p className={styles.muted}>{availability?.online ? `New ${availability.vehicleType} requests appear here automatically when their pickup is within ${NEARBY_RADIUS_KM} km. Matching vehicle types must also be in the same area.` : "Set your location and availability. An approved listing alone doesn’t make you available for a trip."}</p></div>}
         {feed?.active && <RideChat ride={feed.active} role="partner" />}

@@ -1,0 +1,30 @@
+.panel { background: #fff; color: #193b30; border: 1px solid #dce6df; border-radius: 18px; padding: 24px; margin: 0 0 24px; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.heading h2, .heading h3 { font-size: 21px; font-weight: 650; letter-spacing: -.03em; }
+.eyebrow { color: #64776d; font-size: 10px; font-weight: 700; letter-spacing: .15em; margin-bottom: 5px; }
+.muted { color: #64776d; font-size: 13px; line-height: 1.7; margin: 10px 0; }
+.steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 22px 0; list-style: none; padding: 0; }
+.steps li { border-top: 3px solid #e4ebe5; padding-top: 10px; font-size: 11px; color: #64776d; }
+.steps li[data-reached="true"] { border-color: #42865d; color: #193b30; }
+.steps li[aria-current="step"] { font-weight: 750; }
+.pinBox { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; background: #f0f6ec; border-radius: 12px; padding: 18px; margin: 18px 0; }
+.pinBox p { font-size: 12px; color: #4a6557; margin-top: 5px; max-width: 420px; }
+.pin { font-size: 30px; font-weight: 750; letter-spacing: .24em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tracking { display: flex; gap: 8px; align-items: center; font-size: 12px; color: #64776d; margin: 14px 0; }
+.tracking[data-live="true"] { color: #286640; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.map { height: 320px; border: 1px solid #dce6df; border-radius: 12px; overflow: hidden; isolation: isolate; }
+.mapCanvas { height: 100%; width: 100%; }
+.mapActions { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0; font-size: 12px; }
+.mapActions button, .link { text-decoration: underline; cursor: pointer; text-underline-offset: 3px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+.button, .secondary { padding: 12px 16px; border-radius: 9px; font-size: 13px; font-weight: 650; cursor: pointer; }
+.button { background: #193b30; color: #e6f7d3; }
+.secondary { border: 1px solid #d5ded6; background: #fff; }
+.panel button:disabled { opacity: .5; cursor: not-allowed; }
+.panel :is(input, button, a):focus-visible { outline: 3px solid #279c6b; outline-offset: 3px; }
+.form label { display: block; font-size: 13px; font-weight: 650; margin: 16px 0 8px; }
+.form input { border: 1px solid #a6b9ab; border-radius: 8px; background: #fff; padding: 12px; font-size: 24px; letter-spacing: .2em; width: 190px; max-width: 100%; }
+.error { color: #864222; background: #fff2e8; padding: 12px; border-radius: 8px; font-size: 13px; margin-top: 12px; }
+.partner { margin-top: 16px; padding: 18px; }
+@media (max-width: 600px) { .panel { padding: 17px; } .map { height: 270px; } .steps { gap: 5px; } .steps li { font-size: 10px; overflow-wrap: anywhere; } .pin { font-size: 26px; } }

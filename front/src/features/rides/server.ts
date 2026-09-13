@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import type { IRide } from "@/models/ride.model";
+import { pickupPin } from "./pickup-pin";
 
 export class RideError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -28,7 +29,7 @@ export async function readBody(request: Request): Promise<Record<string, unknown
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new RideError("Provide a valid request.");
   return body;
 }
-export function presentRide(ride: IRide, includeContact = false) {
+export function presentRide(ride: IRide, includeContact = false, riderDetails = false) {
   return {
     id: String(ride._id), vehicleType: ride.vehicleType,
     pickup: { text: ride.pickupLabel, position: [ride.pickup.coordinates[1], ride.pickup.coordinates[0]] },
@@ -36,6 +37,15 @@ export function presentRide(ride: IRide, includeContact = false) {
     status: ride.status === "pending" && ride.expiresAt <= new Date() ? "expired" : ride.status,
     expiresAt: ride.expiresAt, distanceKm: ride.distanceKm,
     createdAt: ride.createdAt, acceptedAt: ride.acceptedAt,
+    journeyStage: ride.journeyStage ?? (ride.status === "accepted" ? "accepted" : undefined),
+    onWayAt: ride.onWayAt, arrivedAt: ride.arrivedAt, startedAt: ride.startedAt,
+    ...(riderDetails && ride.status === "accepted" ? {
+      ...(ride.journeyStage !== "in_progress" ? { pickupPin: pickupPin(String(ride._id)) } : {}),
+      driverLocation: ride.driverLocation ? {
+        position: ride.driverLocation.position, accuracy: ride.driverLocation.accuracy, updatedAt: ride.driverLocation.updatedAt,
+        ageMs: Math.max(0, Date.now() - new Date(ride.driverLocation.updatedAt).getTime()),
+      } : undefined,
+    } : {}),
     completedAt: ride.completedAt ?? (ride.status === "completed" ? ride.updatedAt : undefined),
     cancelledAt: ride.cancelledAt ?? (ride.status === "cancelled" ? ride.updatedAt : undefined),
     vehicleModel: ride.vehicleModel, vehicleNumber: ride.vehicleNumber, partnerName: ride.partnerName,

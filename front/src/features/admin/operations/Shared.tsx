@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Activity, ArrowDownLeft, ArrowUpRight, Check, ChevronLeft, ChevronRight, Clock3, CreditCard, LoaderCircle, Users } from "lucide-react";
-import { paymentLabel, statusLabels, type ActivityItem, type AdminRide } from "./types";
+import { paymentLabel, adminRideLabel, type ActivityItem, type AdminRide } from "./types";
 import styles from "./operations.module.css";
 
 export const money = (amount?: number) => typeof amount === "number" && Number.isFinite(amount) ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount) : "—";
@@ -18,7 +18,7 @@ export function RideTable({ rides, onOpen }: { rides: AdminRide[]; onOpen: (id: 
     <td><button className={styles.rideLink} onClick={() => onOpen(ride.id)}>#{ride.id.slice(-8).toUpperCase()}</button><strong>{ride.riderName}</strong><small>{date(ride.createdAt)}</small></td>
     <td className={styles.routeCell}><p title={ride.pickup}><ArrowUpRight size={13} />{ride.pickup}</p><p title={ride.drop}><ArrowDownLeft size={13} />{ride.drop}</p></td>
     <td><strong>{ride.partnerName || "Awaiting partner"}</strong><small>{ride.vehicleModel || (ride.vehicleType === "loading" ? "Cargo" : ride.vehicleType)}{ride.vehicleNumber && ` · ${ride.vehicleNumber}`}</small></td>
-    <td><span className={styles.badge} data-status={ride.status}>{statusLabels[ride.status]}</span></td>
+    <td><span className={styles.badge} data-status={ride.status}>{adminRideLabel(ride)}</span></td>
     <td><strong>{money(ride.estimatedFare)}</strong><small className={styles.paymentLabel} data-status={ride.paymentStatus}>{paymentLabel(ride)}</small></td>
     <td><button className={styles.rowAction} aria-label={`View ride ${ride.id.slice(-8).toUpperCase()}`} onClick={() => onOpen(ride.id)}><ArrowUpRight size={17} /></button></td>
   </tr>)}</tbody></table></div>;

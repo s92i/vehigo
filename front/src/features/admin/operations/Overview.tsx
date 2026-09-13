@@ -11,7 +11,7 @@ export default function Overview({ range, onOpen, onNavigate }: { range: string;
   const max = Math.max(1, ...data?.trend.flatMap(point => [point.requested, point.completed]) || []);
   const cards = [
     { label: "Total rides", value: data?.total.toLocaleString(), note: "Requested in this period", icon: Car, tone: "neutral" },
-    { label: "Active right now", value: data?.active.toLocaleString(), note: data ? `${data.waiting} waiting · ${data.inProgress} in progress` : "Across the platform", icon: Activity, tone: "blue" },
+    { label: "Active right now", value: data?.active.toLocaleString(), note: data ? `${data.waiting} waiting · ${data.inProgress} assigned` : "Across the platform", icon: Activity, tone: "blue" },
     { label: "Completed rides", value: data?.completed.toLocaleString(), note: data?.total ? `${Math.round(data.completed / data.total * 100)}% of requests in this period` : "Of requests in this period", icon: CheckCircle2, tone: "green" },
     { label: "Collected online", value: data ? money(data.collectedOnline) : undefined, note: "USD · excludes cash and refunds", icon: CircleDollarSign, tone: "purple" },
   ];

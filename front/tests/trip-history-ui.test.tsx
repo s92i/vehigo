@@ -66,7 +66,7 @@ describe("final booking step", () => {
     api.mockResolvedValueOnce({ ride: { ...completed, status: "accepted" } }).mockImplementation((url?: string) => Promise.resolve(url?.endsWith("/checkout") ? { onlineAvailable: false } : { ride: completed }));
     render(<TripExperience id={completed.id} />);
     await act(async () => {});
-    expect(screen.getByText("Your partner accepted the trip")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Partner assigned" })).toBeTruthy();
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(screen.getByRole("heading", { name: "You’ve arrived." })).toBeTruthy();
     expect(screen.getByText("$45.00")).toBeTruthy();

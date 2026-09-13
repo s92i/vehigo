@@ -12,6 +12,7 @@ import { GET as partnerFeed } from "@/app/api/partner/rides/route";
 import { PATCH as availability } from "@/app/api/partner/availability/route";
 import { PATCH as changeRide } from "@/app/api/rides/[id]/route";
 import { GET as savedRide } from "@/app/api/rides/[id]/route";
+import { PATCH as trackLocation } from "@/app/api/rides/[id]/location/route";
 import { GET as partnerHistory } from "@/app/api/partner/rides/history/route";
 import { GET as riderHistory } from "@/app/api/rides/history/route";
 import { POST as nearby } from "@/app/api/vehicles/nearby/route";
@@ -37,7 +38,7 @@ const partner = "partner@ride-check.test";
 const partner2 = "partner2@ride-check.test";
 const draft = { vehicle: "bike", mobile: "+213555123456", pickup: { text: "Constantine", position: [36.3, 6.6] }, drop: { text: "Annaba", position: [36.9, 7.7] } };
 const create = (email = rider) => as(email, () => requestRide(body({ ...draft, requestKey: randomUUID() })));
-const action = (email: string, id: string, action: string) => as(email, () => changeRide(body({ action }), { params: Promise.resolve({ id }) }));
+const action = (email: string, id: string, action: string, pin?: string) => as(email, () => changeRide(body({ action, pin }), { params: Promise.resolve({ id }) }));
 const online = (email = partner, position = [36.3, 6.61]) => as(email, () => availability(body({ action: "online", mode: "manual", label: "Constantine centre", position })));
 
 // Uses the configured MongoDB server, but a unique disposable database only.
@@ -136,7 +137,52 @@ it.skipIf(process.env.RUN_RIDES_DB_TESTS !== "1")("persists requests, matches ar
     expect((await action(winner, second.id, "accept")).status).toBe(409);
     expect((await action("other@ride-check.test", saved.id, "cancel")).status).toBe(409);
     expect((await action(loser, saved.id, "complete")).status).toBe(409);
+    expect((await action(winner, saved.id, "complete")).status).toBe(409);
+    expect((await action(winner, saved.id, "arrive")).status).toBe(409);
+    const readSaved = () => as(rider, () => savedRide(body({}), { params: Promise.resolve({ id: saved.id }) }));
+    const privateRide = (await (await readSaved()).json()).ride;
+    const pin = privateRide.pickupPin;
+    expect(pin).toMatch(/^\d{6}$/);
+    expect((await (await as(winner, partnerFeed)).json()).active).not.toHaveProperty("pickupPin");
+    expect((await action(loser, saved.id, "on_way")).status).toBe(409);
+    expect((await action(winner, saved.id, "on_way")).status).toBe(200);
+    expect((await action(winner, saved.id, "start", pin)).status).toBe(409);
+    expect((await action(winner, saved.id, "arrive")).status).toBe(200);
+    const wrongPin = pin === "000000" ? "111111" : "000000";
+    const guesses = await Promise.all(Array.from({ length: 8 }, () => action(winner, saved.id, "start", wrongPin)));
+    expect(guesses.filter(result => result.status === 400)).toHaveLength(5);
+    expect(guesses.filter(result => result.status === 409)).toHaveLength(3);
+    expect((await action(winner, saved.id, "start", pin)).status).toBe(409);
+    await Ride.updateOne({ _id: saved.id }, { $set: { pickupPinAttemptedAt: new Date(Date.now() - 301000) } });
+    const starts = await Promise.all([action(winner, saved.id, "start", pin), action(winner, saved.id, "start", pin)]);
+    expect(starts.map(result => result.status).sort()).toEqual([200, 409]);
+    expect((await action(rider, saved.id, "cancel")).status).toBe(409);
+    expect((await action(winner, saved.id, "release")).status).toBe(409);
+    expect((await action(winner, saved.id, "arrive")).status).toBe(409);
+    const capturedAt = Date.now();
+    const tracking = (email: string, at = capturedAt) => as(email, () => trackLocation(body({ position: [36.31, 6.61], accuracy: 12, capturedAt: at }), { params: Promise.resolve({ id: saved.id }) }));
+    expect((await tracking(loser)).status).toBe(409);
+    expect((await tracking(rider)).status).toBe(403);
+    expect((await tracking(winner)).status).toBe(200);
+    expect((await tracking(winner, capturedAt - 1)).status).toBe(409);
+    const moving = (await (await readSaved()).json()).ride;
+    expect(moving.driverLocation.position).toEqual([36.31, 6.61]);
+    expect(moving).not.toHaveProperty("pickupPin");
+    expect(moving).not.toHaveProperty("pickupPinAttempts");
+    expect(moving.startedAt).toBeTruthy();
+    for (const offset of [-3600000, 3600000]) {
+      const clientNow = Date.now() + offset;
+      const response = await as(winner, () => trackLocation(body({ position: [36.31, 6.61], accuracy: 25000, capturedAt: clientNow, sentAt: clientNow }), { params: Promise.resolve({ id: saved.id }) }));
+      expect(response.status).toBe(200);
+      const stored = await Ride.findById(saved.id).lean();
+      expect(stored!.driverLocation!.accuracy).toBe(25000);
+      expect(Math.abs(Date.now() - stored!.driverLocation!.updatedAt.getTime())).toBeLessThan(5000);
+    }
+    expect((await action(winner, second.id, "accept")).status).toBe(409);
     expect((await action(winner, saved.id, "complete")).status).toBe(200);
+    expect((await tracking(winner, capturedAt + 1)).status).toBe(409);
+    expect((await (await readSaved()).json()).ride).not.toHaveProperty("driverLocation");
+    expect(await Ride.findById(saved.id).lean()).not.toHaveProperty("driverLocation");
     const historyRequest = () => new Request("http://localhost/api/partner/rides/history?status=completed");
     const history = await (await as(winner, () => partnerHistory(historyRequest()))).json();
     expect(history.rides.map((r: { id: string }) => r.id)).toEqual([saved.id]);
@@ -149,7 +195,19 @@ it.skipIf(process.env.RUN_RIDES_DB_TESTS !== "1")("persists requests, matches ar
     expect((await restored.json()).ride.status).toBe("completed");
     expect((await as("other@ride-check.test", () => savedRide(historyRequest(), { params: Promise.resolve({ id: saved.id }) }))).status).toBe(404);
     expect((await action(winner, second.id, "accept")).status).toBe(200);
-    expect((await action("other@ride-check.test", second.id, "cancel")).status).toBe(200);
+    // Existing accepted bookings without journey fields also use the PIN flow.
+    await Ride.updateOne({ _id: second.id }, { $unset: { journeyStage: 1, pickupPinAttempts: 1 } });
+    const secondView = (await (await as("other@ride-check.test", () => savedRide(body({}), { params: Promise.resolve({ id: second.id }) }))).json()).ride;
+    expect(secondView.journeyStage).toBe("accepted");
+    expect((await action(winner, second.id, "on_way")).status).toBe(200);
+    expect((await action(winner, second.id, "arrive")).status).toBe(200);
+    const startOrCancel = await Promise.all([action(winner, second.id, "start", secondView.pickupPin), action("other@ride-check.test", second.id, "cancel")]);
+    expect(startOrCancel.map(result => result.status).sort()).toEqual([200, 409]);
+    const afterRace = await Ride.findById(second.id).lean();
+    if (afterRace!.status === "accepted") {
+      expect(afterRace!.journeyStage).toBe("in_progress");
+      expect((await action(winner, second.id, "complete")).status).toBe(200);
+    } else expect(afterRace!.status).toBe("cancelled");
     expect((await (await as(winner, partnerFeed)).json()).active).toBeNull();
 
     const expired = (await (await create()).json()).ride;

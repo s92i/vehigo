@@ -1,4 +1,5 @@
 import type { LocationValue } from "@/features/user/booking";
+import type { DriverLocation, JourneyStage } from "./journey";
 
 export type RideView = {
   id: string;
@@ -9,6 +10,12 @@ export type RideView = {
   expiresAt: string;
   createdAt?: string;
   acceptedAt?: string;
+  journeyStage?: JourneyStage;
+  onWayAt?: string;
+  arrivedAt?: string;
+  startedAt?: string;
+  pickupPin?: string;
+  driverLocation?: DriverLocation;
   completedAt?: string;
   cancelledAt?: string;
   distanceKm: number;

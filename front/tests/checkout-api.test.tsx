@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/rides/[id]/checkout/route";
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), user: vi.fn(), find: vi.fn(), confirm: vi.fn(), reconcile: vi.fn() }));
@@ -14,11 +14,13 @@ const context = { params: Promise.resolve({ id }) };
 const request = (body?: unknown) => new Request("http://localhost/api/rides/checkout", body ? { method: "POST", body: JSON.stringify(body) } : undefined);
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv("AUTH_SECRET", "test-only-checkout-secret");
   mocks.auth.mockResolvedValue({ user: { email: "rider@example.com" } });
   mocks.user.mockResolvedValue({ _id: "rider", role: "user" });
   mocks.find.mockReturnValue({ lean: async () => ride });
   mocks.confirm.mockResolvedValue({ ride });
 });
+afterEach(() => vi.unstubAllEnvs());
 describe("checkout ownership and validation", () => {
   it("loads only the authenticated rider’s trip and exposes no provider secrets", async () => {
     const response = await GET(request(), context);

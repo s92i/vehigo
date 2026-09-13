@@ -1,3 +1,4 @@
+import { journeyLabels, type JourneyStage } from "@/features/rides/journey";
 export type RideStatus = "pending" | "accepted" | "completed" | "cancelled" | "expired";
 export type AdminRide = {
   id: string; status: RideStatus; vehicleType: string; pickup: string; drop: string;
@@ -6,6 +7,7 @@ export type AdminRide = {
   paymentMethod?: "cash" | "card"; paymentStatus?: string; paymentAmount?: number;
   createdAt: string; acceptedAt?: string; completedAt?: string; cancelledAt?: string; expiresAt: string;
   checkoutConfirmedAt?: string; paidAt?: string; waitingCharge?: number;
+  journeyStage?: JourneyStage; onWayAt?: string; arrivedAt?: string; startedAt?: string;
 };
 export type ActivityItem = { id: string; kind: "rides" | "payments" | "reviews" | "accounts"; title: string; at: string; subject: string; actor?: string; reason?: string; rideId?: string; href?: string };
 export type ActivityPage = { items: ActivityItem[]; page: number; pages: number; total: number };
@@ -19,7 +21,8 @@ export type OperationsOverview = {
   trend: { day: string; requested: number; completed: number }[];
   recentRides: AdminRide[]; activity: ActivityItem[];
 };
-export const statusLabels: Record<RideStatus, string> = { pending: "Waiting for partner", accepted: "In progress", completed: "Completed", cancelled: "Cancelled", expired: "Expired" };
+export const statusLabels: Record<RideStatus, string> = { pending: "Waiting for partner", accepted: "Assigned trips", completed: "Completed", cancelled: "Cancelled", expired: "Expired" };
+export const adminRideLabel = (ride: AdminRide) => ride.status === "accepted" ? journeyLabels[ride.journeyStage ?? "accepted"] : statusLabels[ride.status];
 export function paymentLabel(ride: Pick<AdminRide, "paymentMethod" | "paymentStatus">) {
   if (ride.paymentStatus === "paid") return "Paid online";
   if (ride.paymentStatus === "refunded") return "Refunded";

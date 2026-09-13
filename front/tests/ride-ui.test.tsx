@@ -11,10 +11,28 @@ const trip: BookingDraft = { vehicle: "bike", mobile: "+213555123456", pickup: {
 const request: RideView = { id: "ride-1", vehicleType: "bike", pickup: trip.pickup, drop: trip.drop, status: "pending", expiresAt: new Date(Date.now() + 600000).toISOString(), distanceKm: 144.2 };
 const offline: PartnerFeed = { availability: { enabled: false, online: false, mode: "manual", label: "Constantine", position: [36.3, 6.6], updatedAt: new Date().toISOString(), vehicleType: "bike", reason: "You’re offline." }, rides: [], active: null };
 
-beforeEach(() => api.mockReset());
+beforeEach(() => { api.mockReset(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("partner trip operations", () => {
+  it("applies the saved On my way stage even when GPS and the subsequent dashboard refresh fail", async () => {
+    const active = { ...request, status: "accepted" as const, journeyStage: "accepted" as const };
+    let changed = false;
+    api.mockImplementation(async (url: string, body?: { action: string }) => {
+      if (url.endsWith("/location")) throw new Error("Location is unavailable.");
+      if (body?.action === "on_way") { changed = true; return { ride: { ...active, journeyStage: "on_way" } }; }
+      if (url === "/api/partner/rides") {
+        if (changed) throw new Error("Dashboard refresh failed.");
+        return { ...offline, active };
+      }
+      return { ok: true };
+    });
+    render(<PartnerOperations />);
+    fireEvent.click(await screen.findByRole("button", { name: "On my way" }));
+    expect(await screen.findByRole("button", { name: "I’ve arrived" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "On my way" })).toBeNull();
+    expect(api).toHaveBeenCalledWith("/api/rides/ride-1", { action: "on_way" });
+  });
   it("shows the saved area and explicitly enables availability", async () => {
     api.mockResolvedValue(offline);
     render(<PartnerOperations />);
@@ -48,7 +66,8 @@ describe("partner trip operations", () => {
     expect(screen.getByText("0.9 km from your location")).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Accept trip" })); });
     expect(screen.getByRole("link", { name: /Call rider/ }).getAttribute("href")).toBe(`tel:${trip.mobile}`);
-    expect(screen.getByRole("button", { name: "Complete trip" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "On my way" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Complete trip" })).toBeNull();
   });
 });
 

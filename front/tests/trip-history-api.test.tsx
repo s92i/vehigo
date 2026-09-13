@@ -80,7 +80,7 @@ describe("saved trip completion", () => {
   it("records completion time atomically with the assigned partner and accepted status", async () => {
     const response = await PATCH(new Request("http://localhost", { method: "PATCH", body: JSON.stringify({ action: "complete" }) }), context);
     expect(response.status).toBe(200);
-    expect(mocks.update).toHaveBeenCalledWith({ _id: id, partner: "partner-id", status: "accepted" }, { $set: { status: "completed", completedAt: expect.any(Date) } }, { returnDocument: "after" });
+    expect(mocks.update).toHaveBeenCalledWith({ _id: id, partner: "partner-id", status: "accepted", journeyStage: "in_progress" }, { $set: { status: "completed", completedAt: expect.any(Date) }, $unset: { driverLocation: 1, pickupPinAttempts: 1, pickupPinAttemptedAt: 1 } }, { returnDocument: "after" });
     expect((await response.json()).ride.completedAt).toBe("2026-09-10T11:00:00.000Z");
   });
   it("cannot complete an unassigned or already ended trip", async () => {

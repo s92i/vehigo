@@ -47,6 +47,7 @@ const rideProjection: PipelineStage.Project = { $project: {
   partnerName: { $ifNull: ["$partnerName", { $arrayElemAt: ["$partnerInfo.name", 0] }] }, partnerEmail: { $arrayElemAt: ["$partnerInfo.email", 0] },
   vehicleModel: 1, vehicleNumber: 1, distanceKm: 1, estimatedFare: 1, waitingCharge: 1, paymentMethod: 1, paymentStatus: 1, paymentAmount: 1,
   createdAt: 1, acceptedAt: 1, completedAt: 1, cancelledAt: 1, expiresAt: 1, checkoutConfirmedAt: 1, paidAt: 1,
+  journeyStage: 1, onWayAt: 1, arrivedAt: 1, startedAt: 1,
 } };
 
 export function ridesPipeline(filters: Filters): PipelineStage[] {
@@ -91,6 +92,7 @@ export function activityPipeline(filters: Filters, limit = 20): PipelineStage[] 
   return [
     { $project: { source: { $literal: "ride" }, rideId: { $toString: "$_id" }, subject: { $concat: ["$pickupLabel", " → ", "$dropLabel"] }, events: [
       event("Ride requested", "$createdAt", "rides", "Rider"), event("Ride accepted", "$acceptedAt", "rides", "Partner"),
+      event("Partner on the way", "$onWayAt", "rides", "Partner"), event("Partner arrived", "$arrivedAt", "rides", "Partner"), event("Pickup verified · Trip started", "$startedAt", "rides", "Partner"),
       event("Ride completed", "$completedAt", "rides", "Partner"), event("Ride cancelled", "$cancelledAt", "rides", "Rider or partner"),
       event("Request expired", { $cond: [{ $and: [{ $in: ["$status", ["pending", "expired"]] }, { $lte: ["$expiresAt", now] }] }, "$expiresAt", null] }),
       event("Checkout confirmed", "$checkoutConfirmedAt", "payments", "Rider"), event("Online payment received", "$paidAt", "payments", "Payment provider"),

@@ -10,6 +10,7 @@ import type { RideView } from "../types";
 import { fare } from "./RideDetails";
 import RideChat from "./RideChat";
 import styles from "./checkout.module.css";
+import { journeyLabels } from "../journey";
 
 type Props = { ride: RideView; onChange: (ride: RideView) => void; onBusyChange?: (busy: boolean) => void };
 export default function Checkout({ ride, onChange, onBusyChange }: Props) {
@@ -64,7 +65,7 @@ export default function Checkout({ ride, onChange, onBusyChange }: Props) {
   }
 
   return <div className={styles.checkout}>
-    <div className={styles.statusBar}><span className={styles.statusDot} /><strong>{ride.status === "completed" ? "Your trip is complete" : "Your partner accepted the trip"}</strong><span className={styles.statusHint}>{ride.status === "completed" ? "Finish your payment below" : "Your ride is reserved"}</span></div>
+    <div className={styles.statusBar}><span className={styles.statusDot} /><strong>{ride.status === "completed" ? "Your trip is complete" : journeyLabels[ride.journeyStage ?? "accepted"]}</strong><span className={styles.statusHint}>{ride.status === "completed" ? "Finish your payment below" : ride.journeyStage === "in_progress" ? "Pickup verified" : "Your ride is reserved"}</span></div>
     <div className={styles.grid}>
       <section className={styles.card} aria-labelledby="ride-summary-title">
         <div className={styles.cardHeading}><div><p className={styles.eyebrow}>SELECTED VEHICLE</p><h2 id="ride-summary-title">{vehicle?.label || ride.vehicleType}</h2><p className={styles.muted}>{vehicle?.description || "Your selected ride"}</p></div><div className={styles.vehicleIcon}><VehicleIcon type={vehicle?.id || ""} size={29} /></div></div>
@@ -109,7 +110,7 @@ export default function Checkout({ ride, onChange, onBusyChange }: Props) {
         {error && <p role="alert" className={styles.error}>{error}</p>}
       </section>
     </div>
-    <div className={styles.bottomRow}><span><ShieldCheck size={16} />Your journey, with peace of mind.</span>{ride.status === "accepted" && <button className={styles.cancel} disabled={busy} onClick={() => dialog.current?.showModal()}>Cancel request</button>}</div>
+    <div className={styles.bottomRow}><span><ShieldCheck size={16} />Your journey, with peace of mind.</span>{ride.status === "accepted" && ride.journeyStage !== "in_progress" && <button className={styles.cancel} disabled={busy} onClick={() => dialog.current?.showModal()}>Cancel request</button>}</div>
     <dialog className={styles.dialog} ref={dialog} aria-labelledby="cancel-title" aria-describedby="cancel-description"><button className={styles.closeDialog} aria-label="Close cancellation dialog" disabled={busy} onClick={() => dialog.current?.close()}><X size={19} /></button><h2 id="cancel-title">Cancel this trip?</h2><p id="cancel-description">Your partner will be notified and this reservation will end.{ride.paymentMethod === "card" ? " Any completed online payment will be refunded to the original payment method." : " You won’t be charged for this cash booking."}</p><div className={styles.dialogActions}><button autoFocus className={styles.primary} disabled={busy} onClick={() => dialog.current?.close()}>Keep my trip</button><button className={styles.cancelConfirm} disabled={busy} onClick={() => void submit("cancel")}>{busy ? "Cancelling…" : "Yes, cancel trip"}</button></div></dialog>
   </div>;
 }
