@@ -42,3 +42,37 @@ test("reports actionable connection failures without credentials", async () => {
     });
   }
 });
+
+test("configures the chosen DNS resolver before connecting to Atlas", async () => {
+  const calls = [];
+  await connectDatabase({
+    uri: "mongodb+srv://cluster.example/app",
+    dnsServers: " 192.0.2.1, 192.0.2.2 ",
+    setDnsServers: (servers) => calls.push(servers),
+    connect: async () => calls.push("connect"),
+  });
+  assert.deepEqual(calls, [["192.0.2.1", "192.0.2.2"], "connect"]);
+});
+
+test("preserves default DNS when unset or when using a standard connection string", async () => {
+  for (const [uri, dnsServers] of [
+    ["mongodb+srv://cluster.example/app", " "],
+    ["mongodb://localhost/app", "192.0.2.1"],
+  ]) {
+    await connectDatabase({ uri, dnsServers, isRender: false,
+      setDnsServers: () => assert.fail("DNS must not change"), connect: async () => {},
+    });
+  }
+});
+
+test("rejects invalid DNS settings before connecting without leaking the setting", async () => {
+  await assert.rejects(connectDatabase({
+    uri: "mongodb+srv://cluster.example/app",
+    dnsServers: "private-invalid-setting",
+    connect: () => assert.fail("Invalid DNS settings must not connect"),
+  }), (error) => {
+    assert.match(error.message, /MONGODB_DNS_SERVERS/);
+    assert.doesNotMatch(error.message, /private-invalid-setting/);
+    return true;
+  });
+});

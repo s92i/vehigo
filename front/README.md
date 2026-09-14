@@ -1,5 +1,12 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## MongoDB connection
+
+For MongoDB `querySrv ETIMEOUT` or database-related `JWTSessionError` failures,
+see [MongoDB DNS timeouts](../server/README.md#mongodb-dns-timeouts). The optional
+`MONGODB_DNS_SERVERS` setting belongs in `.env.local`; restart Next.js after
+changing it. Use the same reachable resolver and MongoDB database as the server.
+
 ## Project structure
 
 - `src/app`: route entry points and API endpoints. UI route files stay thin and load feature components.

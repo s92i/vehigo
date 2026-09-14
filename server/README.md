@@ -41,6 +41,28 @@ for authenticated sockets.
 
 Run `yarn install` and `yarn dev` in both `front` and `server`.
 
+### MongoDB DNS timeouts
+
+`querySrv ETIMEOUT` means the runtime's DNS resolver could not answer the Atlas
+SRV lookup. This can also surface as an Auth.js `JWTSessionError` because session
+validation reads the user from MongoDB. Do not remove that validation: it checks
+deleted accounts, current roles, and password-reset session revocation.
+
+If the default resolver fails, set `MONGODB_DNS_SERVERS` in both `server/.env`
+and `front/.env.local` to a reachable DNS server IP from your network settings.
+Multiple IPs can be comma-separated. Restart both apps. This optional setting
+changes Node's process-wide DNS resolver for SRV connections; leave it unset on
+deployments with working DNS. A private network DNS IP only works on that network.
+Public resolvers may be blocked by your network, so verify reachability first.
+
+Alternatively, copy the standard `mongodb://` connection string from Atlas
+Connect > Drivers with **SRV Connection String** disabled into both apps. Copy
+the complete provider-generated string, including hosts, TLS and replica-set
+options; changing only the URI prefix is insufficient. See
+[Atlas connection troubleshooting](https://www.mongodb.com/docs/atlas/troubleshoot-connection/).
+
+### App configuration
+
 In `front/.env.local`, set `NEXT_PUBLIC_SOCKET_SERVER_URL=http://localhost:8000`.
 In `server/.env`, set `PORT=8000`, `NEXT_BASE_URL=http://localhost:3000`, and
 `MONGODB_URI` to the same database URI (including database name) as the frontend

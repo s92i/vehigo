@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { setServers } from "node:dns/promises";
 
 const MONGODB_URI = process.env.MONGODB_URI;
 
@@ -21,6 +22,7 @@ const cached: MongooseCache = global.mongooseCache ?? {
 };
 
 global.mongooseCache = cached;
+let dnsConfigured = false;
 
 export default async function connectDb(): Promise<typeof mongoose> {
   if (cached.connection) {
@@ -28,6 +30,16 @@ export default async function connectDb(): Promise<typeof mongoose> {
   }
 
   if (!cached.promise) {
+    const dnsServers = process.env.MONGODB_DNS_SERVERS;
+    if (!dnsConfigured && MONGODB_URI!.trim().startsWith("mongodb+srv://") && dnsServers?.trim()) {
+      try {
+        // This opt-in override applies to Node's process-wide DNS resolver.
+        setServers(dnsServers.split(",").map((server) => server.trim()));
+        dnsConfigured = true;
+      } catch {
+        throw new Error("MONGODB_DNS_SERVERS must be a comma-separated list of DNS server IP addresses.");
+      }
+    }
     cached.promise = mongoose.connect(MONGODB_URI!, {
       bufferCommands: false,
       serverSelectionTimeoutMS: 10000,
