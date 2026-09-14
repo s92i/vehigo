@@ -53,6 +53,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       }, { $set: action === "on_way" ? { journeyStage: "on_way", onWayAt: new Date() }
         : action === "arrive" ? { journeyStage: "arrived", arrivedAt: new Date() }
         : { journeyStage: "in_progress", startedAt: new Date() },
+        ...(action === "arrive" || action === "start" ? { $unset: { pickupArrival: 1, pickupArrivalRequestedAt: 1 } } : {}),
       }, { returnDocument: "after", runValidators: true }).lean();
       if (!updated) throw new RideError("This trip has already changed. Refresh to see its status.", 409);
       return json({ ride: presentRide(updated, true) });
@@ -63,7 +64,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const updated = await Ride.findOneAndUpdate(filter, { $set: {
       status: action === "complete" ? "completed" : "cancelled",
       ...(action === "complete" ? { completedAt: new Date() } : { cancelledAt: new Date() }),
-    }, $unset: { driverLocation: 1, pickupPinAttempts: 1, pickupPinAttemptedAt: 1 } }, { returnDocument: "after" }).lean();
+    }, $unset: { driverLocation: 1, pickupPinAttempts: 1, pickupPinAttemptedAt: 1, pickupArrival: 1, pickupArrivalRequestedAt: 1 } }, { returnDocument: "after" }).lean();
     if (!updated) throw new RideError("This trip has already changed. Refresh to see its status.", 409);
     if (updated.status === "cancelled" && updated.paymentAttempt) {
       try { return json({ ride: presentRide(await reconcilePayment(id), action !== "cancel") }); }

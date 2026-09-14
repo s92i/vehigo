@@ -2,6 +2,7 @@ import { Schema, model, models, deleteModel, type Model, type Types } from "mong
 import type { VehicleType } from "@/features/partner/onboarding/validation";
 import { MAX_CHAT_LENGTH, type ChatRole } from "@/features/rides/chat";
 import type { JourneyStage } from "@/features/rides/journey";
+import type { StoredArrival } from "@/features/rides/arrival";
 
 export type StoredChatMessage = { id: string; role: ChatRole; text: string; createdAt: Date };
 
@@ -29,6 +30,8 @@ export interface IRide {
   pickupPinAttempts?: number;
   pickupPinAttemptedAt?: Date;
   driverLocation?: { position: [number, number]; accuracy: number; updatedAt: Date };
+  pickupArrival?: StoredArrival;
+  pickupArrivalRequestedAt?: Date;
   completedAt?: Date;
   cancelledAt?: Date;
   vehicleModel?: string;
@@ -81,6 +84,12 @@ const schema = new Schema<IRide>({
     updatedAt: { type: Date, required: true },
   }, { _id: false }), default: undefined },
   vehicleModel: String, vehicleNumber: String, partnerName: String, estimatedFare: Number, waitingCharge: Number,
+  pickupArrival: { type: new Schema({
+    coordinates: { type: [[Number]], required: true }, distanceKm: { type: Number, required: true, min: 0 },
+    durationMinutes: { type: Number, required: true, min: 0 }, sourcePosition: { type: [Number], required: true },
+    sourceUpdatedAt: { type: Date, required: true }, calculatedAt: { type: Date, required: true },
+  }, { _id: false }), default: undefined },
+  pickupArrivalRequestedAt: Date,
   baseFare: Number, pricePerKm: Number,
   paymentMethod: { type: String, enum: ["cash", "card"] },
   paymentStatus: { type: String, enum: ["unpaid", "pending", "paid", "refund_pending", "refunded"] },
@@ -100,7 +109,7 @@ schema.index({ partner: 1, status: 1, _id: -1 });
 // Next.js hot reload preserves Mongoose models. Reusing the pre-journey schema
 // silently strips new fields from writes, making stage buttons appear inert.
 // Bump this version whenever the Ride schema changes.
-const schemaVersion = 2;
+const schemaVersion = 3;
 type RideModel = Model<IRide> & { vehigoSchemaVersion?: number };
 const cached = models.Ride as RideModel | undefined;
 if (cached && cached.vehigoSchemaVersion !== schemaVersion) deleteModel("Ride");

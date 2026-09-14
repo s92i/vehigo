@@ -27,4 +27,9 @@
 .form input { border: 1px solid #a6b9ab; border-radius: 8px; background: #fff; padding: 12px; font-size: 24px; letter-spacing: .2em; width: 190px; max-width: 100%; }
 .error { color: #864222; background: #fff2e8; padding: 12px; border-radius: 8px; font-size: 13px; margin-top: 12px; }
 .partner { margin-top: 16px; padding: 18px; }
+.arrival { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 18px; border: 1px solid #dce6df; background: #f6f9f4; border-radius: 12px; margin-bottom: 18px; }
+.arrivalValue { display: block; font-size: 25px; line-height: 1.25; letter-spacing: -.035em; }
+.arrivalDetails { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.arrivalDetails span { color: #64776d; }
+.arrivalNote { flex-basis: 100%; color: #64776d; font-size: 12px; line-height: 1.6; }
 @media (max-width: 600px) { .panel { padding: 17px; } .map { height: 270px; } .steps { gap: 5px; } .steps li { font-size: 10px; overflow-wrap: anywhere; } .pin { font-size: 26px; } }
