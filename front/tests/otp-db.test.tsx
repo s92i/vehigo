@@ -41,6 +41,12 @@ it("rejects retired SMS signup and recovery requests", async () => {
   await expect(startPhoneRecovery(body)).rejects.toMatchObject({ status: 400 });
 });
 
+it("rejects invalid and privileged signup roles before database access", async () => {
+  for (const role of ["admin", "driver", "", null, { $ne: "user" }]) {
+    await expect(startSignup({ name: "Test", email: "test@example.com", password: "password", role })).rejects.toMatchObject({ status: 400 });
+  }
+});
+
 it.skipIf(process.env.RUN_OTP_DB_TESTS !== "1")("verifies complete signup/login/recovery and atomic security boundaries with real MongoDB", async () => {
   if (!process.env.MONGODB_URI) loadEnvFile(".env.local");
   const connection = await mongoose.createConnection(process.env.MONGODB_URI!, { serverSelectionTimeoutMS: 5000 }).asPromise();
@@ -196,6 +202,20 @@ it.skipIf(process.env.RUN_OTP_DB_TESTS !== "1")("verifies complete signup/login/
     expect(await User.findOne({ email: "whatsapp@example.com" })).toMatchObject({ isEmailVerified: false });
     await expect(startLogin({ email: "email@example.com", password: input.password, channel: "whatsapp" })).rejects.toThrow("no verified phone");
 
+    await clearLimits();
+    // The selected role survives resends and becomes the authenticated role.
+    const partnerSignup = await startSignup({ ...input, role: "partner", channel: "email", email: "partner@example.com" });
+    expect(await User.findOne({ email: "partner@example.com" })).toBeNull();
+    expect(await Challenge.findById(partnerSignup.challengeId)).toMatchObject({ role: "partner" });
+    await Challenge.updateOne({ _id: partnerSignup.challengeId }, { $set: { sentAt: new Date(Date.now() - 61_000) } });
+    await clearLimits();
+    await resendOtp({ challengeId: partnerSignup.challengeId });
+    expect(await authenticateOtp({ challengeId: partnerSignup.challengeId, otp: mailCode(), role: "admin" })).toMatchObject({ role: "partner" });
+    expect(await User.findOne({ email: "partner@example.com" })).toMatchObject({ role: "partner", partnerOnboardingSteps: 0, partnerStatus: "pending" });
+    await clearLimits();
+    const partnerLogin = await startLogin({ email: "partner@example.com", password: input.password, role: "user" });
+    expect(await authenticateOtp({ challengeId: partnerLogin.challengeId, otp: mailCode() })).toMatchObject({ role: "partner" });
+    expect(await User.findOne({ email: "email@example.com" })).toMatchObject({ role: "user" });
     await clearLimits();
     const throttled = await Promise.allSettled(Array.from({ length: 8 }, () => limitOtp("parallel", 3)));
     expect(throttled.filter(result => result.status === "fulfilled")).toHaveLength(3);

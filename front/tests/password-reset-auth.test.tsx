@@ -3,7 +3,8 @@ import bcrypt from "bcryptjs";
 import type { NextAuthConfig } from "next-auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ config: null as NextAuthConfig | null, connect: vi.fn(), find: vi.fn() }));
+const mocks = vi.hoisted(() => ({ config: null as NextAuthConfig | null, connect: vi.fn(), find: vi.fn(), create: vi.fn(), cookie: vi.fn() }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: mocks.cookie }) }));
 vi.mock("next-auth", () => ({
   default: (config: NextAuthConfig) => { mocks.config = config; return {}; },
   customFetch: Symbol("customFetch"),
@@ -12,7 +13,7 @@ vi.mock("next-auth/providers/credentials", () => ({ default: (config: unknown) =
 vi.mock("next-auth/providers/google", () => ({ default: (config: unknown) => config }));
 vi.mock("@/lib/db", () => ({ default: mocks.connect }));
 vi.mock("@/lib/googleOAuthFetch", () => ({ googleOAuthFetch: vi.fn() }));
-vi.mock("@/models/user.model", () => ({ default: { findOne: mocks.find } }));
+vi.mock("@/models/user.model", () => ({ default: { findOne: mocks.find, create: mocks.create } }));
 import "@/auth";
 
 const account = { _id: "user1", name: "Rider", email: "rider@example.com", role: "user", sessionVersion: 1, isEmailVerified: true };
@@ -27,6 +28,25 @@ beforeEach(() => {
 });
 
 describe("authentication after password reset", () => {
+  it.each(["user", "partner", "admin"])("restricts new Google signup role preference %s to public roles", async (preference) => {
+    mocks.find.mockResolvedValue(null);
+    mocks.cookie.mockReturnValue({ value: preference });
+    mocks.create.mockImplementation(async data => ({ ...data, _id: "new-user" }));
+    const user = { email: account.email, name: "New member", role: "user" };
+    const callback = mocks.config!.callbacks!.signIn!;
+    expect(await callback({ user, account: { provider: "google" }, profile: { email_verified: true } } as Parameters<typeof callback>[0])).toBe(true);
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ role: preference === "partner" ? "partner" : "user" }));
+    expect(user.role).toBe(preference === "partner" ? "partner" : "user");
+  });
+  it("does not change an existing Google account role from signup preferences", async () => {
+    mocks.find.mockResolvedValue(account);
+    mocks.cookie.mockReturnValue({ value: "partner" });
+    const user = { email: account.email, role: "user" };
+    const callback = mocks.config!.callbacks!.signIn!;
+    await callback({ user, account: { provider: "google" }, profile: { email_verified: true } } as Parameters<typeof callback>[0]);
+    expect(user.role).toBe("user");
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
   it("rejects a Google identity without a verified email claim", async () => {
     const callback = mocks.config!.callbacks!.signIn!;
     expect(await callback({ user: { email: account.email }, account: { provider: "google" }, profile: { email_verified: false } } as Parameters<typeof callback>[0])).toBe(false);

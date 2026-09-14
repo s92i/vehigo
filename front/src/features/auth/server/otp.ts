@@ -83,7 +83,7 @@ function publicChallenge(challenge: { _id: string; channel: Channel; destination
   const destination = challenge.channel !== "email" ? `+•••• ${challenge.destination.slice(-4)}` : challenge.destination.replace(/^(.).*(@.*)$/, "$1•••$2");
   return { challengeId: challenge._id, channel: challenge.channel, destination, expiresAt: challenge.expiresAt.toISOString(), resendAt: new Date(challenge.sentAt.getTime() + COOLDOWN).toISOString() };
 }
-async function issue(data: { purpose: "signup" | "login" | "recovery"; channel: Channel; email: string; destination: string; name?: string; password?: string; userId?: unknown; sessionVersion?: number }) {
+async function issue(data: { purpose: "signup" | "login" | "recovery"; channel: Channel; email: string; destination: string; name?: string; role?: "user" | "partner"; password?: string; userId?: unknown; sessionVersion?: number }) {
   configured(data.channel);
   await limitOtp(`destination:${data.destination}`, 5);
   await limitOtp(`cooldown:${data.destination}`, 1, COOLDOWN);
@@ -102,6 +102,8 @@ async function issue(data: { purpose: "signup" | "login" | "recovery"; channel: 
   return publicChallenge(challenge);
 }
 export async function startSignup(body: Record<string, unknown>) {
+  const role = body.role === undefined ? "user" : body.role;
+  if (role !== "user" && role !== "partner") throw new OtpError("Choose user or partner.");
   const email = emailOf(body.email);
   const password = passwordOf(body.password);
   const channel = channelOf(body.channel ?? "email");
@@ -113,7 +115,7 @@ export async function startSignup(body: Record<string, unknown>) {
   await limitOtp(`signup:${email}`, 10);
   await limitOtp("global-signup", 1000, 60 * 60_000);
   if (await User.exists({ email })) throw new OtpError("An account already uses this email. Sign in or reset your password.", 409);
-  return issue({ purpose: "signup", email, channel, destination, name, password: await bcrypt.hash(password, 10) });
+  return issue({ purpose: "signup", email, channel, destination, name, role, password: await bcrypt.hash(password, 10) });
 }
 export async function startLogin(body: Record<string, unknown>) {
   const email = emailOf(body.email);
@@ -157,7 +159,7 @@ export async function authenticateOtp(credentials: Partial<Record<string, unknow
   let user;
   if (challenge.purpose === "signup") {
     try {
-      user = await User.create({ name: challenge.name, email: challenge.email, password: challenge.password, isEmailVerified: challenge.channel === "email", preferredOtpChannel: challenge.channel, ...(challenge.channel !== "email" ? { verifiedPhoneNumber: challenge.destination, mobileNumber: challenge.destination } : {}) });
+      user = await User.create({ name: challenge.name, email: challenge.email, role: challenge.role === "partner" ? "partner" : "user", password: challenge.password, isEmailVerified: challenge.channel === "email", preferredOtpChannel: challenge.channel, ...(challenge.channel !== "email" ? { verifiedPhoneNumber: challenge.destination, mobileNumber: challenge.destination } : {}) });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) return null;
       throw error;
@@ -233,4 +235,3 @@ export async function otpRoute(req: Request, action: (body: Record<string, unkno
       { status: known ? error.status : 503, headers: { "Cache-Control": "no-store", ...(known && error.retryAfter ? { "Retry-After": String(error.retryAfter) } : {}) } });
   }
 }
-

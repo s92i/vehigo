@@ -5,6 +5,8 @@ import { authenticateOtp } from "@/features/auth/server/otp";
 import Google from "next-auth/providers/google";
 import User from "./models/user.model";
 import { googleOAuthFetch } from "./lib/googleOAuthFetch";
+import { cookies } from "next/headers";
+import { SIGNUP_ROLE_COOKIE } from "@/features/auth/signup-role";
 
 const authSecret = process.env.AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET;
 
@@ -44,10 +46,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (dbUser?.verifiedPhoneNumber && !dbUser.isEmailVerified) return false;
 
         if (!dbUser) {
+          const cookieStore = await cookies();
+          const role = cookieStore.get(SIGNUP_ROLE_COOKIE)?.value === "partner" ? "partner" : "user";
           dbUser = await User.create({
             name: user.name?.trim() || email.split("@")[0],
             email,
             isEmailVerified: true,
+            role,
           });
         }
 

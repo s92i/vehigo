@@ -7,6 +7,7 @@ const schema = new Schema({
   email: { type: String, required: true },
   destination: { type: String, required: true },
   name: String,
+  role: { type: String, enum: ["user", "partner"] },
   password: { type: String, select: false },
   userId: Schema.Types.ObjectId,
   sessionVersion: Number,
