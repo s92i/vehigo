@@ -5,6 +5,7 @@
   "main": "index.js",
   "license": "MIT",
   "scripts": {
+    "test": "node --test tests/database.test.js",
     "test:db": "node --test tests/socket-db.test.js",
     "start": "node index.js",
     "dev": "nodemon index.js"

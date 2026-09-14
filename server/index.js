@@ -3,22 +3,10 @@ import mongoose from "mongoose";
 import { fileURLToPath } from "node:url";
 import { createSocketServer } from "./socket-server.js";
 import { createUserPresenceStore } from "./user-presence.js";
+import { connectDatabase } from "./database.js";
 
 dotenv.config({ path: fileURLToPath(new URL(".env", import.meta.url)) });
 const port = Number(process.env.PORT || 8000);
-const mongodbUrl = process.env.MONGODB_URI;
-
-const connectDb = async () => {
-  if (!mongodbUrl) {
-    throw new Error("MONGODB_URI must point to the same database as the frontend.");
-  }
-  try {
-    await mongoose.connect(mongodbUrl, { serverSelectionTimeoutMS: 5000 });
-    console.info("[database] Connected");
-  } catch (error) {
-    throw new Error("Database connection failed.", { cause: error });
-  }
-};
 
 const presence = createUserPresenceStore();
 const { server, io, drain } = createSocketServer({
@@ -33,7 +21,8 @@ server.on("error", (error) => {
 });
 
 try {
-  await connectDb();
+  await connectDatabase();
+  console.info("[database] Connected");
   await presence.initialize();
   server.listen(port, () => {
     console.info(`[socket] Listening on http://localhost:${port}`);

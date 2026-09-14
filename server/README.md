@@ -1,5 +1,44 @@
 # Socket server
 
+## Deploying on Render
+
+Create a Node web service with root directory `server`, build command
+`yarn install --frozen-lockfile`, start command `npm start`, and health check path
+`/health`. Render supplies `PORT` automatically.
+
+Set these values in the Render service's **Environment** settings:
+
+- `MONGODB_URI`: the full hosted MongoDB connection string, including the same
+  database name used by the frontend. A local `mongodb://localhost:27017/...`
+  address points inside Render, not to your computer. Local `.env` files are
+  excluded from Git and are not uploaded with the deployment. Enter the value
+  without surrounding quotes and URL-encode special characters in credentials.
+- `NEXT_BASE_URL`: the deployed frontend's HTTPS origin.
+
+For MongoDB Atlas, open the Render service's **Connect > Outbound** tab and add
+all its listed IP ranges to Atlas **Network Access**. Check that the cluster is
+running and the database user has read/write access to the app database. See
+[Render outbound IPs](https://render.com/docs/outbound-ip-addresses) and
+[Atlas configuration for Render](https://www.mongodb.com/docs/atlas/reference/partner-integrations/render/).
+Use this same hosted database in the deployed frontend. If existing data only
+lives on your computer, it must be migrated separately; changing the URI does
+not copy it.
+
+Save the environment settings and redeploy. Startup should log
+`[database] Connected`, then `[socket] Listening ...`; verify `/health` returns
+`{ "status": "ok" }`. The connection has a 30-second selection timeout and
+reports configuration, authentication, DNS, and network failures without logging
+credentials. The server still exits when MongoDB is unavailable.
+
+The dotenv `injected env (0)` line is informational: Render can supply environment
+variables directly without a `.env` file. It does not prove variables are missing.
+
+Set the frontend's `NEXT_PUBLIC_SOCKET_SERVER_URL` to the socket server's public
+HTTPS URL and rebuild the frontend. Follow the cookie/domain requirements below
+for authenticated sockets.
+
+## Local development
+
 Run `yarn install` and `yarn dev` in both `front` and `server`.
 
 In `front/.env.local`, set `NEXT_PUBLIC_SOCKET_SERVER_URL=http://localhost:8000`.
@@ -61,6 +100,8 @@ sent to an unrelated socket domain. Keep `NEXT_BASE_URL` a trusted server settin
 
 Verification:
 
+- `cd server` then `npm test` checks deployment database validation and safe
+  connection diagnostics without contacting a database.
 - `http://localhost:8000/health` returns `{ "status": "ok" }`.
 - Opening any app page logs `[socket] Connected:` in the server terminal and
   browser console. Signed-in users also produce `[socket] Identity:` on the server
