@@ -41,6 +41,8 @@ export default async function connectDb(): Promise<typeof mongoose> {
       }
     }
     cached.promise = mongoose.connect(MONGODB_URI!, {
+      // Atlas URLs may omit the database; match the socket server explicitly.
+      dbName: "vehigo",
       bufferCommands: false,
       serverSelectionTimeoutMS: 10000,
     });

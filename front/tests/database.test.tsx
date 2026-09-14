@@ -44,6 +44,20 @@ it.each([
   expect(mocks.setServers).not.toHaveBeenCalled();
 });
 
+it.each([
+  "mongodb+srv://cluster.example/",
+  "mongodb+srv://cluster.example/?retryWrites=true&w=majority",
+  "mongodb+srv://cluster.example/test?retryWrites=true&w=majority",
+  "mongodb://localhost:27017/test",
+  "mongodb://localhost:27017/vehigo",
+])("always selects vehigo for %s", async (uri) => {
+  vi.stubEnv("MONGODB_URI", uri);
+  mocks.connect.mockResolvedValue({});
+  const { default: connectDb } = await import("@/lib/db");
+  await connectDb();
+  expect(mocks.connect).toHaveBeenCalledWith(uri, expect.objectContaining({ dbName: "vehigo" }));
+});
+
 it("rejects invalid DNS configuration before connecting", async () => {
   mocks.setServers.mockImplementation(() => { throw new Error("invalid private setting"); });
   const { default: connectDb } = await import("@/lib/db");

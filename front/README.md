@@ -2,6 +2,11 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## MongoDB connection
 
+The frontend and socket server explicitly select the `vehigo` database, even
+when `MONGODB_URI` omits a database name or specifies another one. Point both
+apps at the same cluster. Restart both apps (or redeploy them) after updating
+the connection code. Existing records in `test` are not moved automatically.
+
 For MongoDB `querySrv ETIMEOUT` or database-related `JWTSessionError` failures,
 see [MongoDB DNS timeouts](../server/README.md#mongodb-dns-timeouts). The optional
 `MONGODB_DNS_SERVERS` setting belongs in `.env.local`; restart Next.js after

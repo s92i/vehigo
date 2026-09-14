@@ -49,7 +49,8 @@ export async function connectDatabase({
   }
   try {
     // Allow the normal Mongoose selection window for cloud startup/failover.
-    await connect(connectionUri, { serverSelectionTimeoutMS: 30000 });
+    // Atlas URLs may omit the database; all app data belongs in vehigo.
+    await connect(connectionUri, { dbName: "vehigo", serverSelectionTimeoutMS: 30000 });
   } catch (error) {
     throw new Error(connectionFailure(error), { cause: error });
   }

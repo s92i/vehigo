@@ -2,6 +2,11 @@
 
 ## Deploying on Render
 
+Both the socket server and frontend explicitly select the `vehigo` database.
+This overrides any database name in `MONGODB_URI` and prevents cloud URLs without
+a database name from falling back to `test`. Existing records in `test` require
+a separate migration; restart or redeploy both apps to apply connection changes.
+
 Create a Node web service with root directory `server`, build command
 `yarn install --frozen-lockfile`, start command `npm start`, and health check path
 `/health`. Render supplies `PORT` automatically.

@@ -24,6 +24,24 @@ test("allows local development and hosted databases with a cloud startup timeout
   }
 });
 
+test("always selects vehigo when the URI omits or names another database", async () => {
+  for (const uri of [
+    "mongodb+srv://cluster.example/",
+    "mongodb+srv://cluster.example/?retryWrites=true&w=majority",
+    "mongodb+srv://cluster.example/test?retryWrites=true&w=majority",
+    "mongodb://localhost:27017/test",
+    "mongodb://localhost:27017/vehigo",
+  ]) {
+    let called = false;
+    await connectDatabase({ uri, isRender: false, dnsServers: "", connect: async (value, options) => {
+      called = true;
+      assert.equal(value, uri);
+      assert.equal(options.dbName, "vehigo");
+    } });
+    assert.ok(called);
+  }
+});
+
 test("reports actionable connection failures without credentials", async () => {
   const uri = "mongodb+srv://private-user:private-password@cluster.example/app";
   for (const [name, code, message, expected] of [
